@@ -17,6 +17,11 @@ export class ApiError extends Error {
   }
 }
 
+type ApiRequestOptions = {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: unknown;
+};
+
 function getResponseMessage(body: string, status: number) {
   if (body) {
     try {
@@ -37,14 +42,21 @@ function getResponseMessage(body: string, status: number) {
   return `Request failed (${status}).`;
 }
 
-export async function requestApi<T>(path: string): Promise<T> {
+export async function requestApi<T>(
+  path: string,
+  options: ApiRequestOptions = {},
+): Promise<T> {
   const token = await getAuthToken();
+  const { body, method = 'GET' } = options;
   const response = await fetch(`${API_BASE_URL}${path}`, {
     credentials: 'include',
     headers: {
       Accept: 'application/json',
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
+    method,
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
 
   if (response.status === 401) {

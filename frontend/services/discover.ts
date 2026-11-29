@@ -1,26 +1,161 @@
-/**
- * Backend contracts for Discover are pending.
- * These functions intentionally make no requests until endpoint and response contracts are provided.
- */
+import { requestApi } from '@/services/api';
+import type {
+  AvailableLevel,
+  ConnectionRequest,
+  DiscoverPerson,
+  DiscoveryFeed,
+  DiscoveryUser,
+  DiscoveryUserSkill,
+  UserLevel,
+} from '@/types/discover';
 
-export async function getSuggestedPeople(): Promise<unknown> {
-  // TODO: Implement with the shared API client once the endpoint and response contract are known.
-  throw new Error('Discover people API integration is not implemented.');
+type ConnectionRequestList = {
+  success: boolean;
+  message: string;
+  data: ConnectionRequest[];
+};
+
+type ConnectionRequestResult = {
+  success: boolean;
+  message: string;
+  data: {
+    id: string;
+    requesterId: string;
+    recipientId: string;
+    status: string;
+    createdAt: string;
+  };
+};
+
+export function getAllUsers(): Promise<DiscoveryUser[]> {
+  return requestApi<DiscoveryUser[]>('/api/users');
 }
 
-export async function getAllDiscoverablePeople(): Promise<unknown> {
-  // TODO: Implement with the shared API client once the endpoint and response contract are known.
-  throw new Error('Discover people API integration is not implemented.');
+export function getAllSkills(): Promise<
+  { id: string; name: string; category: string | null }[]
+> {
+  return requestApi('/api/skills');
+}
+
+export function getUserSkills(userId: string): Promise<DiscoveryUserSkill[]> {
+  return requestApi(`/api/user-skills/${encodeURIComponent(userId)}`);
+}
+
+export function getAvailableLevels(): Promise<AvailableLevel[]> {
+  return requestApi('/api/levels');
+}
+
+export function getUserLevel(userId: string): Promise<UserLevel> {
+  return requestApi(`/api/levels/user/${encodeURIComponent(userId)}`);
+}
+
+export async function getSentConnectionRequests(): Promise<ConnectionRequest[]> {
+  const response = await requestApi<ConnectionRequestList>(
+    '/api/connections/requests/sent',
+  );
+  return response.data;
+}
+
+export async function getReceivedConnectionRequests(): Promise<ConnectionRequest[]> {
+  const response = await requestApi<ConnectionRequestList>(
+    '/api/connections/requests/received',
+  );
+  return response.data;
+}
+
+export function sendConnectionRequest(
+  userId: string,
+): Promise<ConnectionRequestResult> {
+  return requestApi<ConnectionRequestResult>(
+    `/api/connections/${encodeURIComponent(userId)}/request`,
+    { method: 'POST' },
+  );
+}
+
+function getInitials(name: string) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join('');
+}
+
+function getDisplayType(userType: string | null | undefined) {
+  if (!userType) return 'Skill Evolution Network member';
+  return userType
+    .toLowerCase()
+    .split('_')
+    .map((part) => part[0].toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+function getYearsExperience(value: number | string | null | undefined) {
+  if (value === null || value === undefined) return undefined;
+  const years = Number(value);
+  return Number.isFinite(years) && years >= 0 ? years : undefined;
+}
+
+function shuffle<T>(items: T[]) {
+  const result = [...items];
+  for (let index = result.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
+  }
+  return result;
+}
+
+export async function getDiscoveryFeed(
+  currentUserId: string,
+): Promise<DiscoveryFeed> {
+  const [users, sentRequests, receivedRequests] = await Promise.all([
+    getAllUsers(),
+    getSentConnectionRequests(),
+    getReceivedConnectionRequests(),
+  ]);
+  const otherUsers = shuffle(users.filter((user) => user.id !== currentUserId));
+  const people = await Promise.all(
+    otherUsers.map(async (user): Promise<DiscoverPerson> => {
+      const userSkills = await getUserSkills(user.id);
+      const skillDetails = userSkills.flatMap((userSkill) =>
+        userSkill.skill
+          ? [
+              {
+                id: userSkill.skill.id,
+                name: userSkill.skill.name,
+                yearsExperience: getYearsExperience(
+                  userSkill.yearsExperience,
+                ),
+              },
+            ]
+          : [],
+      );
+      const name = user.name.trim() || 'Member';
+
+      return {
+        id: user.id,
+        name,
+        initials: getInitials(name) || 'M',
+        designation: getDisplayType(user.userType),
+        description: 'Bio not provided.',
+        skills: skillDetails.map((skill) => skill.name),
+        skillDetails,
+        avatarUrl: user.avatarUrl || undefined,
+      };
+    }),
+  );
+
+  return {
+    people,
+    sentUserIds: sentRequests.map((request) => request.recipientId),
+    receivedUserIds: receivedRequests.map((request) => request.requesterId),
+  };
 }
 
 export async function searchDiscoverPeople(_query: string): Promise<unknown> {
   // TODO: Implement with the shared API client once the endpoint, method, and response contract are known.
   throw new Error('Discover people search API integration is not implemented.');
-}
-
-export async function sendConnectionRequest(_userId: string): Promise<unknown> {
-  // TODO: Implement with the shared API client once the endpoint, payload, and response contract are known.
-  throw new Error('Send connection request API integration is not implemented.');
 }
 
 export async function cancelOutgoingConnectionRequest(_userId: string): Promise<unknown> {

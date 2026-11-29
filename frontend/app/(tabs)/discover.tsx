@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -13,21 +13,19 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { PersonCard } from '@/components/discover/PersonCard';
+import { DiscoveryPeopleList } from '@/components/discover/DiscoveryPeopleList';
 import { ProjectDiscoveryCard } from '@/components/discover/ProjectDiscoveryCard';
 import { SkillDiscoveryCard } from '@/components/discover/SkillDiscoveryCard';
 import { DashboardHeader } from '@/components/home/DashboardHeader';
 import { AuthColors } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
+import { useDiscoveryFeed } from '@/hooks/useDiscover';
 import {
-  mockDiscoverPeople,
   mockDiscoverProjects,
   mockDiscoverSkills,
 } from '@/services/discover.mock';
 
 type DiscoverTab = 'people' | 'skills' | 'projects';
-type ConnectionStatus = 'none' | 'loading' | 'sent';
-type LoadState = 'loading' | 'ready' | 'error';
 
 const TABS: { id: DiscoverTab; label: string }[] = [
   { id: 'people', label: 'People' },
@@ -37,28 +35,27 @@ const TABS: { id: DiscoverTab; label: string }[] = [
 
 export default function Discover() {
   const { user } = useAuth();
+  const discovery = useDiscoveryFeed(user?.id ?? '');
   const [activeTab, setActiveTab] = useState<DiscoverTab>('people');
   const [search, setSearch] = useState('');
-  const [loadState, setLoadState] = useState<LoadState>('loading');
-  const [connectionStatuses, setConnectionStatuses] = useState<
-    Record<string, ConnectionStatus>
-  >({});
-
-  useEffect(() => {
-    const timer = setTimeout(() => setLoadState('ready'), 350);
-    return () => clearTimeout(timer);
-  }, []);
 
   const normalizedSearch = search.trim().toLowerCase();
   const people = useMemo(() => {
-    if (!normalizedSearch) return mockDiscoverPeople;
-    return mockDiscoverPeople.filter((person) =>
-      [person.name, person.designation, ...person.skills]
+    const availablePeople = discovery.data?.people ?? [];
+    if (!normalizedSearch) return availablePeople;
+    return availablePeople.filter((person) =>
+      [
+        person.name,
+        person.username ?? '',
+        person.designation,
+        person.description,
+        ...person.skills,
+      ]
         .join(' ')
         .toLowerCase()
         .includes(normalizedSearch),
     );
-  }, [normalizedSearch]);
+  }, [discovery.data?.people, normalizedSearch]);
   const skills = useMemo(() => {
     if (!normalizedSearch) return mockDiscoverSkills;
     return mockDiscoverSkills.filter((skill) =>
@@ -81,25 +78,6 @@ export default function Discover() {
   const visibleCount =
     activeTab === 'people' ? people.length : activeTab === 'skills' ? skills.length : projects.length;
 
-  function reload() {
-    setLoadState('loading');
-    setTimeout(() => setLoadState('ready'), 350);
-  }
-
-  function toggleConnection(personId: string) {
-    const status = connectionStatuses[personId] ?? 'none';
-    if (status === 'loading') return;
-    if (status === 'sent') {
-      setConnectionStatuses((current) => ({ ...current, [personId]: 'none' }));
-      return;
-    }
-
-    setConnectionStatuses((current) => ({ ...current, [personId]: 'loading' }));
-    setTimeout(() => {
-      setConnectionStatuses((current) => ({ ...current, [personId]: 'sent' }));
-    }, 500);
-  }
-
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <ScrollView
@@ -108,9 +86,9 @@ export default function Discover() {
         refreshControl={
           <RefreshControl
             colors={[AuthColors.primary]}
-            refreshing={loadState === 'loading'}
+            refreshing={discovery.isRefetching}
             tintColor={AuthColors.primary}
-            onRefresh={reload}
+            onRefresh={() => void discovery.refetch()}
           />
         }
         showsVerticalScrollIndicator={false}
@@ -164,21 +142,26 @@ export default function Discover() {
           ))}
         </View>
 
-        {loadState === 'loading' ? (
+        {activeTab === 'people' && discovery.isPending ? (
           <View style={styles.statePanel}>
             <ActivityIndicator color={AuthColors.primary} size="small" />
-            <Text style={styles.stateText}>Loading discoveries...</Text>
+            <Text style={styles.stateText}>Loading people...</Text>
             <View style={styles.skeletonCard} />
             <View style={styles.skeletonCard} />
           </View>
-        ) : loadState === 'error' ? (
+        ) : activeTab === 'people' && discovery.isError ? (
           <View style={styles.statePanel}>
             <Ionicons color={AuthColors.primary} name="cloud-offline-outline" size={24} />
-            <Text style={styles.stateTitle}>We couldn&apos;t load discoveries</Text>
+            <Text style={styles.stateTitle}>We couldn&apos;t load people</Text>
+            <Text style={styles.stateText}>
+              {discovery.error instanceof Error
+                ? discovery.error.message
+                : 'Please check your connection and try again.'}
+            </Text>
             <Pressable
               accessibilityRole="button"
               style={styles.retryButton}
-              onPress={reload}
+              onPress={() => void discovery.refetch()}
             >
               <Text style={styles.retryText}>Try again</Text>
             </Pressable>
@@ -198,22 +181,16 @@ export default function Discover() {
                   </Pressable>
                 </View>
                 {people.length > 0 ? (
-                  people.map((person) => (
-                    <PersonCard
-                      key={person.id}
-                      person={person}
-                      connectionStatus={connectionStatuses[person.id] ?? 'none'}
-                      onConnect={() => toggleConnection(person.id)}
-                      onPress={() =>
-                        router.push({
-                          pathname: '/users/[userId]',
-                          params: { userId: person.id },
-                        })
-                      }
-                    />
-                  ))
+                  <DiscoveryPeopleList
+                    people={people}
+                    receivedUserIds={discovery.data?.receivedUserIds ?? []}
+                    sentUserIds={discovery.data?.sentUserIds ?? []}
+                  />
                 ) : (
-                  <EmptyState query={search} />
+                  <EmptyState
+                    isEmpty={discovery.data?.people.length === 0}
+                    query={search}
+                  />
                 )}
               </>
             ) : null}
@@ -280,17 +257,27 @@ export default function Discover() {
   );
 }
 
-function EmptyState({ query }: { query: string }) {
+function EmptyState({
+  query,
+  isEmpty = false,
+}: {
+  query: string;
+  isEmpty?: boolean;
+}) {
   return (
     <View style={styles.emptyPanel}>
       <View style={styles.emptyIcon}>
         <Ionicons color={AuthColors.primary} name="search-outline" size={22} />
       </View>
-      <Text style={styles.emptyTitle}>No discoveries found</Text>
+      <Text style={styles.emptyTitle}>
+        {isEmpty ? 'No people to discover yet' : 'No discoveries found'}
+      </Text>
       <Text style={styles.emptyDescription}>
-        {query.trim()
-          ? `No matches found for "${query.trim()}". Try a broader search.`
-          : 'Try refreshing or check back later.'}
+        {isEmpty
+          ? 'There are no other profiles available right now.'
+          : query.trim()
+            ? `No matches found for "${query.trim()}". Try a broader search.`
+            : 'Try refreshing or check back later.'}
       </Text>
     </View>
   );

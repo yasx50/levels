@@ -2,7 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,46 +13,50 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { PersonCard } from '@/components/discover/PersonCard';
+import { DiscoveryPeopleList } from '@/components/discover/DiscoveryPeopleList';
 import { AuthColors } from '@/constants/theme';
-import { mockDiscoverPeople } from '@/services/discover.mock';
+import { useAuth } from '@/context/AuthContext';
+import { useDiscoveryFeed } from '@/hooks/useDiscover';
 
 export default function DiscoverPeople() {
+  const { user } = useAuth();
   const params = useLocalSearchParams<{ query?: string }>();
+  const discovery = useDiscoveryFeed(user?.id ?? '');
   const [search, setSearch] = useState(
     typeof params.query === 'string' ? params.query : '',
   );
-  const [statuses, setStatuses] = useState<Record<string, 'none' | 'loading' | 'sent'>>({});
 
   const people = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return mockDiscoverPeople;
-    return mockDiscoverPeople.filter((person) =>
-      [person.name, person.designation, ...person.skills]
+    const availablePeople = discovery.data?.people ?? [];
+    if (!query) return availablePeople;
+    return availablePeople.filter((person) =>
+      [
+        person.name,
+        person.username ?? '',
+        person.designation,
+        person.description,
+        ...person.skills,
+      ]
         .join(' ')
         .toLowerCase()
         .includes(query),
     );
-  }, [search]);
-
-  function toggleConnection(personId: string) {
-    const status = statuses[personId] ?? 'none';
-    if (status === 'loading') return;
-    if (status === 'sent') {
-      setStatuses((current) => ({ ...current, [personId]: 'none' }));
-      return;
-    }
-    setStatuses((current) => ({ ...current, [personId]: 'loading' }));
-    setTimeout(() => {
-      setStatuses((current) => ({ ...current, [personId]: 'sent' }));
-    }, 500);
-  }
+  }, [discovery.data?.people, search]);
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            colors={[AuthColors.primary]}
+            refreshing={discovery.isRefetching}
+            tintColor={AuthColors.primary}
+            onRefresh={() => void discovery.refetch()}
+          />
+        }
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.topBar}>
@@ -89,31 +95,55 @@ export default function DiscoverPeople() {
           ) : null}
         </View>
 
-        <Text style={styles.resultTitle}>
-          {people.length} {people.length === 1 ? 'person' : 'people'}
-        </Text>
-        {people.map((person) => (
-          <PersonCard
-            key={person.id}
-            person={person}
-            connectionStatus={statuses[person.id] ?? 'none'}
-            onConnect={() => toggleConnection(person.id)}
-            onPress={() =>
-              router.push({
-                pathname: '/users/[userId]',
-                params: { userId: person.id },
-              })
-            }
-          />
-        ))}
-        {people.length === 0 ? (
-          <View style={styles.emptyPanel}>
-            <Text style={styles.emptyTitle}>No people found</Text>
-            <Text style={styles.emptyDescription}>
-              Try a name, role, or skill in the search.
-            </Text>
+        {discovery.isPending ? (
+          <View style={styles.statePanel}>
+            <ActivityIndicator color={AuthColors.primary} />
+            <Text style={styles.stateText}>Loading people...</Text>
+            <View style={styles.skeletonCard} />
+            <View style={styles.skeletonCard} />
           </View>
-        ) : null}
+        ) : discovery.isError ? (
+          <View style={styles.emptyPanel}>
+            <Text style={styles.emptyTitle}>We couldn&apos;t load people</Text>
+            <Text style={styles.emptyDescription}>
+              {discovery.error instanceof Error
+                ? discovery.error.message
+                : 'Please check your connection and try again.'}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              style={styles.retryButton}
+              onPress={() => void discovery.refetch()}
+            >
+              <Text style={styles.retryText}>Try again</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            <Text style={styles.resultTitle}>
+              {people.length} {people.length === 1 ? 'person' : 'people'}
+            </Text>
+            <DiscoveryPeopleList
+              people={people}
+              receivedUserIds={discovery.data?.receivedUserIds ?? []}
+              sentUserIds={discovery.data?.sentUserIds ?? []}
+            />
+            {people.length === 0 ? (
+              <View style={styles.emptyPanel}>
+                <Text style={styles.emptyTitle}>
+                  {discovery.data?.people.length === 0
+                    ? 'No people to discover yet'
+                    : 'No people found'}
+                </Text>
+                <Text style={styles.emptyDescription}>
+                  {discovery.data?.people.length === 0
+                    ? 'There are no other profiles available right now.'
+                    : 'Try a name, role, or skill in the search.'}
+                </Text>
+              </View>
+            ) : null}
+          </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -174,6 +204,26 @@ const styles = StyleSheet.create({
     marginBottom: 11,
     marginTop: 16,
   },
+  statePanel: {
+    alignItems: 'center',
+    backgroundColor: AuthColors.card,
+    borderColor: AuthColors.border,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 20,
+  },
+  stateText: {
+    color: AuthColors.secondary,
+    fontSize: 11,
+    marginTop: 8,
+  },
+  skeletonCard: {
+    alignSelf: 'stretch',
+    backgroundColor: '#F3F1E9',
+    borderRadius: 12,
+    height: 72,
+    marginTop: 12,
+  },
   emptyPanel: {
     alignItems: 'center',
     backgroundColor: AuthColors.card,
@@ -191,5 +241,19 @@ const styles = StyleSheet.create({
     color: AuthColors.secondary,
     fontSize: 11,
     marginTop: 6,
+  },
+  retryButton: {
+    borderColor: AuthColors.primary,
+    borderRadius: 9,
+    borderWidth: 1,
+    justifyContent: 'center',
+    marginTop: 12,
+    minHeight: 38,
+    paddingHorizontal: 16,
+  },
+  retryText: {
+    color: AuthColors.primary,
+    fontSize: 11,
+    fontWeight: '700',
   },
 });

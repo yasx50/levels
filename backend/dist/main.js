@@ -21,7 +21,10 @@ async function bootstrap() {
         .setVersion('0.1')
         .addBearerAuth()
         .build();
-    SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, swagger));
+    const document = SwaggerModule.createDocument(app, swagger);
+    SwaggerModule.setup('docs', app, document, {
+        jsonDocumentUrl: 'docs-json',
+    });
     await app.listen(config.get('app.port'));
 }
 bootstrap();

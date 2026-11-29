@@ -1,30 +1,53 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import {
   cancelOutgoingConnectionRequest,
-  getSuggestedPeople,
+  getDiscoveryFeed,
   sendConnectionRequest,
 } from '@/services/discover';
+import type { DiscoveryFeed } from '@/types/discover';
 
 export const discoverKeys = {
   all: ['discover'] as const,
-  suggestedPeople: () => [...discoverKeys.all, 'people', 'suggested'] as const,
+  people: () => [...discoverKeys.all, 'people'] as const,
+  feed: (userId: string) => [...discoverKeys.people(), userId] as const,
+  suggestedPeople: () => [...discoverKeys.people(), 'suggested'] as const,
   peopleSearch: (query: string) => [...discoverKeys.all, 'people', 'search', query] as const,
   skillsSearch: (query: string) => [...discoverKeys.all, 'skills', 'search', query] as const,
   projectsSearch: (query: string) => [...discoverKeys.all, 'projects', 'search', query] as const,
 };
 
-// Placeholder hooks: intentionally disabled until actual endpoint contracts are provided.
-export function useSuggestedPeople() {
+export function useDiscoveryFeed(userId: string) {
   return useQuery({
-    queryKey: discoverKeys.suggestedPeople(),
-    queryFn: getSuggestedPeople,
-    enabled: false,
+    queryKey: discoverKeys.feed(userId),
+    queryFn: () => getDiscoveryFeed(userId),
+    enabled: Boolean(userId),
   });
 }
 
 export function useSendConnectionRequest() {
-  return useMutation({ mutationFn: sendConnectionRequest });
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: sendConnectionRequest,
+    onSuccess: (_result, userId) => {
+      queryClient.setQueriesData<DiscoveryFeed>(
+        { queryKey: discoverKeys.people() },
+        (feed) =>
+          feed
+            ? {
+                ...feed,
+                sentUserIds: Array.from(
+                  new Set([...feed.sentUserIds, userId]),
+                ),
+              }
+            : feed,
+      );
+    },
+  });
 }
 
 export function useCancelOutgoingConnectionRequest() {

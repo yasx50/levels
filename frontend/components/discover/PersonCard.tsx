@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -6,14 +7,31 @@ import type { DiscoverPerson } from '@/types/discover';
 
 type Props = {
   person: DiscoverPerson;
-  connectionStatus: 'none' | 'loading' | 'sent';
+  connectionStatus: 'none' | 'loading' | 'sent' | 'received';
+  connectionError?: string;
   onConnect: () => void;
   onPress: () => void;
 };
 
-export function PersonCard({ person, connectionStatus, onConnect, onPress }: Props) {
+export function PersonCard({
+  person,
+  connectionStatus,
+  connectionError,
+  onConnect,
+  onPress,
+}: Props) {
+  const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
   const sent = connectionStatus === 'sent';
+  const received = connectionStatus === 'received';
   const loading = connectionStatus === 'loading';
+  const disabled = sent || received || loading;
+  const buttonLabel = loading
+    ? 'Sending...'
+    : sent
+      ? 'Request Sent'
+      : received
+        ? 'Request Received'
+        : 'Connect';
 
   return (
     <View style={styles.card}>
@@ -24,8 +42,12 @@ export function PersonCard({ person, connectionStatus, onConnect, onPress }: Pro
         onPress={onPress}
       >
         <View style={styles.avatar}>
-          {person.avatarUrl ? (
-            <Image source={{ uri: person.avatarUrl }} style={styles.avatarImage} />
+          {person.avatarUrl && !avatarLoadFailed ? (
+            <Image
+              source={{ uri: person.avatarUrl }}
+              style={styles.avatarImage}
+              onError={() => setAvatarLoadFailed(true)}
+            />
           ) : (
             <Text style={styles.initials}>{person.initials}</Text>
           )}
@@ -39,6 +61,11 @@ export function PersonCard({ person, connectionStatus, onConnect, onPress }: Pro
               </View>
             ) : null}
           </View>
+          {person.username ? (
+            <Text numberOfLines={1} style={styles.username}>
+              @{person.username}
+            </Text>
+          ) : null}
           <Text numberOfLines={1} style={styles.designation}>{person.designation}</Text>
         </View>
         <Ionicons color={AuthColors.muted} name="chevron-forward" size={17} />
@@ -46,18 +73,43 @@ export function PersonCard({ person, connectionStatus, onConnect, onPress }: Pro
 
       <Text numberOfLines={2} style={styles.description}>{person.description}</Text>
 
+      {person.skillDetails?.length ? (
+        <View style={styles.skills}>
+          {person.skillDetails.map((skill) => (
+            <View key={skill.id} style={styles.skillChip}>
+              <Text numberOfLines={1} style={styles.skillText}>
+                {skill.name}
+                {skill.yearsExperience !== undefined
+                  ? ` · ${skill.yearsExperience} ${skill.yearsExperience === 1 ? 'yr' : 'yrs'}`
+                  : ''}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : person.skills.length ? (
+        <View style={styles.skills}>
+          {person.skills.map((skill) => (
+            <View key={skill} style={styles.skillChip}>
+              <Text numberOfLines={1} style={styles.skillText}>{skill}</Text>
+            </View>
+          ))}
+        </View>
+      ) : (
+        <Text style={styles.noSkills}>No skills listed yet.</Text>
+      )}
+
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ busy: loading, disabled: loading }}
-        disabled={loading}
+        accessibilityState={{ busy: loading, disabled }}
+        disabled={disabled}
         style={({ pressed }) => [
           styles.connectButton,
-          sent && styles.sentButton,
-          (pressed || loading) && styles.pressed,
+          (sent || received) && styles.sentButton,
+          (pressed || disabled) && styles.pressed,
         ]}
         onPress={onConnect}
       >
-        {sent ? (
+        {sent || received ? (
           <Ionicons
             color={AuthColors.primary}
             name="checkmark-circle-outline"
@@ -70,10 +122,15 @@ export function PersonCard({ person, connectionStatus, onConnect, onPress }: Pro
             size={15}
           />
         )}
-        <Text style={[styles.connectText, sent && styles.sentText]}>
-          {loading ? 'Sending...' : sent ? 'Request Sent' : 'Connect'}
+        <Text style={[styles.connectText, (sent || received) && styles.sentText]}>
+          {buttonLabel}
         </Text>
       </Pressable>
+      {connectionError ? (
+        <Text accessibilityRole="alert" style={styles.connectionError}>
+          {connectionError}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -140,11 +197,39 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 4,
   },
+  username: {
+    color: AuthColors.secondary,
+    fontSize: 10,
+    marginTop: 3,
+  },
   description: {
     color: AuthColors.secondary,
     fontSize: 11,
     lineHeight: 17,
     marginTop: 12,
+  },
+  skills: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 10,
+  },
+  skillChip: {
+    backgroundColor: AuthColors.iconBackground,
+    borderRadius: 7,
+    maxWidth: '100%',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+  },
+  skillText: {
+    color: AuthColors.text,
+    fontSize: 9,
+    fontWeight: '600',
+  },
+  noSkills: {
+    color: AuthColors.muted,
+    fontSize: 10,
+    marginTop: 10,
   },
   connectButton: {
     alignItems: 'center',
@@ -169,6 +254,12 @@ const styles = StyleSheet.create({
   },
   sentText: {
     color: AuthColors.primary,
+  },
+  connectionError: {
+    color: AuthColors.primary,
+    fontSize: 10,
+    marginTop: 8,
+    textAlign: 'right',
   },
   pressed: {
     opacity: 0.75,

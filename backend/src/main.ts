@@ -20,12 +20,17 @@ async function bootstrap() {
   app.setGlobalPrefix('api');
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 
-  const swagger = new DocumentBuilder()
+    const swagger = new DocumentBuilder()
     .setTitle('Skill Evolution Network API')
     .setVersion('0.1')
     .addBearerAuth()
     .build();
-  SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, swagger));
+
+  const document = SwaggerModule.createDocument(app, swagger);
+
+  SwaggerModule.setup('docs', app, document, {
+    jsonDocumentUrl: 'docs-json',
+  });
 
   await app.listen(config.get<number>('app.port')!);
 }
