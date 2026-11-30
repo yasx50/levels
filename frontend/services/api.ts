@@ -1,5 +1,3 @@
-import { Platform } from 'react-native';
-
 import { API_BASE_URL } from '@/constants/api';
 import {
   clearAuthToken,
@@ -23,6 +21,10 @@ type ApiRequestOptions = {
 };
 
 function getResponseMessage(body: string, status: number) {
+  if (status >= 500) {
+    return 'The server could not complete your request. Please try again.';
+  }
+
   if (body) {
     try {
       const payload: unknown = JSON.parse(body);
@@ -33,6 +35,15 @@ function getResponseMessage(body: string, status: number) {
         typeof payload.message === 'string'
       ) {
         return payload.message;
+      }
+      if (
+        payload &&
+        typeof payload === 'object' &&
+        'message' in payload &&
+        Array.isArray(payload.message) &&
+        payload.message.every((message) => typeof message === 'string')
+      ) {
+        return payload.message.join(' ');
       }
     } catch {
       return `Request failed (${status}).`;
@@ -48,15 +59,20 @@ export async function requestApi<T>(
 ): Promise<T> {
   const token = await getAuthToken();
   const { body, method = 'GET' } = options;
+  const isFormData = body instanceof FormData;
   const response = await fetch(`${API_BASE_URL}${path}`, {
     credentials: 'include',
     headers: {
       Accept: 'application/json',
-      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(body !== undefined && !isFormData
+        ? { 'Content-Type': 'application/json' }
+        : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     method,
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    ...(body !== undefined
+      ? { body: isFormData ? body : JSON.stringify(body) }
+      : {}),
   });
 
   if (response.status === 401) {

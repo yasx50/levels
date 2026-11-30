@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import {
@@ -133,6 +134,17 @@ export function LoginForm() {
           </>
         )}
       </Pressable>
+
+      <View style={styles.signupPrompt}>
+        <Text style={styles.helper}>New to SEN?</Text>
+        <Pressable
+          accessibilityRole="button"
+          disabled={isSubmitting}
+          onPress={() => router.push('/(auth)/signup')}
+        >
+          <Text style={styles.signupLink}>Create your profile</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -216,6 +228,18 @@ const styles = StyleSheet.create({
   submitText: {
     color: AuthColors.card,
     fontSize: 11,
+    fontWeight: '700',
+  },
+  signupPrompt: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 5,
+    justifyContent: 'center',
+    marginTop: 14,
+  },
+  signupLink: {
+    color: AuthColors.primary,
+    fontSize: 10,
     fontWeight: '700',
   },
   pressed: {
