@@ -1,13 +1,17 @@
 import { requestApi } from '@/services/api';
+import {
+  getUserLevel,
+  getUserSkills,
+  getUsers as getAllUsers,
+} from '@/services/users';
 import type {
   AvailableLevel,
   ConnectionRequest,
   DiscoverPerson,
   DiscoveryFeed,
-  DiscoveryUser,
-  DiscoveryUserSkill,
-  UserLevel,
 } from '@/types/discover';
+
+export { getAllUsers, getUserLevel, getUserSkills };
 
 type ConnectionRequestList = {
   success: boolean;
@@ -27,26 +31,14 @@ type ConnectionRequestResult = {
   };
 };
 
-export function getAllUsers(): Promise<DiscoveryUser[]> {
-  return requestApi<DiscoveryUser[]>('/api/users');
-}
-
 export function getAllSkills(): Promise<
   { id: string; name: string; category: string | null }[]
 > {
   return requestApi('/api/skills');
 }
 
-export function getUserSkills(userId: string): Promise<DiscoveryUserSkill[]> {
-  return requestApi(`/api/user-skills/${encodeURIComponent(userId)}`);
-}
-
 export function getAvailableLevels(): Promise<AvailableLevel[]> {
   return requestApi('/api/levels');
-}
-
-export function getUserLevel(userId: string): Promise<UserLevel> {
-  return requestApi(`/api/levels/user/${encodeURIComponent(userId)}`);
 }
 
 export async function getSentConnectionRequests(): Promise<ConnectionRequest[]> {

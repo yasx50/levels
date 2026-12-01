@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -9,32 +9,35 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
+  type TextInputProps,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ProfileAvatar } from '@/components/profile/ProfileSections';
 import { AuthColors } from '@/constants/theme';
+import { useAuth } from '@/context/AuthContext';
 import { useProfile, useUpdateProfile } from '@/hooks/useProfile';
 import type {
   ProfileChecklist,
-  ProfileFormData,
+  UpdateProfileFormData,
   UserProfile,
 } from '@/types/profile';
 
 export default function EditProfile() {
   const { data, isPending, error } = useProfile();
-  const profile = data?.profile ?? null;
+  const { user } = useAuth();
+  const profile = data ?? null;
 
   return (
     <EditProfileForm
-      key={profile?.id ?? 'loading'}
+      key={profile?.id ?? user?.id ?? 'loading'}
       error={error}
       isPending={isPending}
       profile={profile}
+      userId={user?.id ?? ''}
     />
   );
 }
@@ -43,29 +46,26 @@ function EditProfileForm({
   profile,
   isPending,
   error,
+  userId,
 }: {
   profile: UserProfile | null;
   isPending: boolean;
   error: unknown;
+  userId: string;
 }) {
   const updateProfile = useUpdateProfile();
-  const [form, setForm] = useState<ProfileFormData>(() =>
+  const submitLock = useRef(false);
+  const [form, setForm] = useState<UpdateProfileFormData>(() =>
     profile
       ? {
           name: profile.name,
-          role: [profile.designation, profile.specialization]
-            .filter(Boolean)
-            .join(' · '),
-          location: profile.location,
-          bio: profile.bio,
-          visibleInDiscover: profile.profileVisibility.visibleInDiscover,
+          email: profile.email ?? '',
+          phone: profile.phone ?? '',
         }
       : {
           name: '',
-          role: '',
-          location: '',
-          bio: '',
-          visibleInDiscover: true,
+          email: '',
+          phone: '',
         },
   );
   const [formError, setFormError] = useState<string | null>(null);
@@ -73,9 +73,8 @@ function EditProfileForm({
   const checklist = useMemo<ProfileChecklist>(() => {
     const items = [
       { label: 'Add your full name.', completed: form.name.trim().length > 0 },
-      { label: 'Add your professional role.', completed: form.role.trim().length > 0 },
-      { label: 'Add your location.', completed: form.location.trim().length > 0 },
-      { label: 'Write a profile bio.', completed: form.bio.trim().length > 0 },
+      { label: 'Add an email address.', completed: form.email.trim().length > 0 },
+      { label: 'Add a phone number.', completed: form.phone.trim().length > 0 },
     ];
     const completedCount = items.filter((item) => item.completed).length;
     return {
@@ -94,29 +93,49 @@ function EditProfileForm({
     .join('')
     .toUpperCase();
 
-  const setField = (field: keyof ProfileFormData, value: string | boolean) => {
+  const setField = (field: keyof UpdateProfileFormData, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
     setFormError(null);
   };
 
   const save = async () => {
+    if (submitLock.current || updateProfile.isPending) {
+      return;
+    }
     if (!form.name.trim()) {
       setFormError('Enter your full name to continue.');
       return;
     }
-    if (!form.role.trim()) {
-      setFormError('Enter your professional role to continue.');
+    if (
+      form.email.trim() &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())
+    ) {
+      setFormError('Enter a valid email address.');
+      return;
+    }
+    if (profile?.email && !form.email.trim()) {
+      setFormError('Keep your email address filled in; it cannot be removed here.');
+      return;
+    }
+    if (profile?.phone && !form.phone.trim()) {
+      setFormError('Keep your phone number filled in; it cannot be removed here.');
+      return;
+    }
+    if (!userId) {
+      setFormError('Your account could not be identified. Please sign in again.');
       return;
     }
 
     setFormError(null);
+    submitLock.current = true;
     try {
       await updateProfile.mutateAsync({
-        ...form,
-        name: form.name.trim(),
-        role: form.role.trim(),
-        location: form.location.trim(),
-        bio: form.bio.trim(),
+        userId,
+        input: {
+          name: form.name.trim(),
+          email: form.email.trim(),
+          phone: form.phone.trim(),
+        },
       });
       Alert.alert('Profile updated', 'Your profile changes have been saved.');
       router.back();
@@ -126,6 +145,8 @@ function EditProfileForm({
           ? saveError.message
           : 'We could not save your profile. Please try again.',
       );
+    } finally {
+      submitLock.current = false;
     }
   };
 
@@ -162,10 +183,14 @@ function EditProfileForm({
             <ActivityIndicator color={AuthColors.primary} />
             <Text style={styles.loadingText}>Loading your profile...</Text>
           </View>
-        ) : error ? (
+        ) : error || !profile ? (
           <View style={styles.loadingState}>
             <Ionicons color={AuthColors.primary} name="cloud-offline-outline" size={24} />
-            <Text style={styles.loadingText}>We couldn&apos;t load your profile.</Text>
+            <Text style={styles.loadingText}>
+              {error
+                ? "We couldn't load your profile."
+                : "We couldn't find your user profile."}
+            </Text>
           </View>
         ) : (
           <>
@@ -177,7 +202,7 @@ function EditProfileForm({
               <View style={styles.introduction}>
                 <Text style={styles.heading}>Make your identity easier to trust.</Text>
                 <Text style={styles.subtitle}>
-                  Keep your role, story, and working context current.
+                  Keep your account details current.
                 </Text>
               </View>
 
@@ -188,44 +213,21 @@ function EditProfileForm({
                 onChangeText={(value) => setField('name', value)}
               />
               <ProfileField
-                label="Role"
-                placeholder="Enter your professional role"
-                value={form.role}
-                onChangeText={(value) => setField('role', value)}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                label="Email"
+                placeholder="Enter your email address"
+                value={form.email}
+                onChangeText={(value) => setField('email', value)}
               />
               <ProfileField
-                label="Location"
-                placeholder="Enter your location"
-                value={form.location}
-                onChangeText={(value) => setField('location', value)}
+                autoCapitalize="none"
+                keyboardType="phone-pad"
+                label="Phone"
+                placeholder="Enter your phone number"
+                value={form.phone}
+                onChangeText={(value) => setField('phone', value)}
               />
-              <ProfileField
-                bio
-                label="Bio"
-                placeholder="Tell people about yourself"
-                value={form.bio}
-                onChangeText={(value) => setField('bio', value)}
-              />
-
-              <View style={styles.visibilitySection}>
-                <Text style={styles.sectionTitle}>Profile visibility</Text>
-                <View style={styles.visibilityRow}>
-                  <Text style={styles.visibilityLabel}>Show my profile in Discover</Text>
-                  <Switch
-                    accessibilityLabel="Show my profile in Discover"
-                    onValueChange={(value) => setField('visibleInDiscover', value)}
-                    thumbColor={AuthColors.card}
-                    trackColor={{
-                      false: '#CCC9C0',
-                      true: AuthColors.primary,
-                    }}
-                    value={form.visibleInDiscover}
-                  />
-                </View>
-                <Text style={styles.visibilityCopy}>
-                  People can still find you through shared connections when this is off.
-                </Text>
-              </View>
 
               <View style={styles.checklistCard}>
                 <View style={styles.checklistHeader}>
@@ -297,7 +299,8 @@ type ProfileFieldProps = {
   placeholder: string;
   value: string;
   onChangeText: (value: string) => void;
-  bio?: boolean;
+  autoCapitalize?: TextInputProps['autoCapitalize'];
+  keyboardType?: TextInputProps['keyboardType'];
 };
 
 function ProfileField({
@@ -305,20 +308,21 @@ function ProfileField({
   placeholder,
   value,
   onChangeText,
-  bio = false,
+  autoCapitalize = 'words',
+  keyboardType = 'default',
 }: ProfileFieldProps) {
   return (
     <View style={styles.fieldGroup}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
-        autoCapitalize={bio ? 'sentences' : 'words'}
-        multiline={bio}
+        autoCapitalize={autoCapitalize}
+        keyboardType={keyboardType}
         placeholder={placeholder}
         placeholderTextColor={AuthColors.muted}
-        returnKeyType={bio ? 'default' : 'next'}
-        style={[styles.input, bio && styles.bioInput]}
-        textAlignVertical={bio ? 'top' : 'center'}
+        returnKeyType="next"
+        style={styles.input}
+        textAlignVertical="center"
         value={value}
         onChangeText={onChangeText}
       />
@@ -407,36 +411,6 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: 13,
     paddingVertical: 12,
-  },
-  bioInput: {
-    height: 92,
-  },
-  visibilitySection: {
-    marginTop: 20,
-  },
-  sectionTitle: {
-    color: AuthColors.text,
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  visibilityRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 8,
-  },
-  visibilityLabel: {
-    color: AuthColors.text,
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  visibilityCopy: {
-    color: AuthColors.secondary,
-    fontSize: 10,
-    lineHeight: 15,
-    marginRight: 58,
-    marginTop: 3,
   },
   checklistCard: {
     backgroundColor: AuthColors.card,

@@ -1,6 +1,8 @@
 export interface UserProfile {
   id: string;
   name: string;
+  email?: string | null;
+  phone?: string | null;
   avatarUrl: string | null;
   designation: string;
   specialization: string;
@@ -8,7 +10,13 @@ export interface UserProfile {
   experienceLevel: string;
   bio: string;
   interests: string;
-  profileVisibility: ProfileVisibility;
+  profileVisibility?: ProfileVisibility;
+}
+
+export interface UpdateProfileFormData {
+  name: string;
+  email: string;
+  phone: string;
 }
 
 export interface ProfileFormData {
@@ -37,7 +45,7 @@ export interface ProfileChecklist {
 
 export interface ProfileStats {
   skills: number;
-  projects: number;
+  projects: number | null;
 }
 
 export interface ProfileOverview {

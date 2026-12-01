@@ -1,22 +1,78 @@
-import { mockProfileService } from '@/services/profile.mock';
+import {
+  getUserSkills,
+  getUsers,
+  updateUser,
+  type UserRecord,
+} from '@/services/users';
 import type {
-  ProfileFormData,
   ProfileOverview,
-  ProfileVisibility,
+  UpdateProfileFormData,
   UserProfile,
 } from '@/types/profile';
 
 export type ProfileService = {
-  getCurrentUserProfile: () => Promise<UserProfile | null>;
-  getProfileOverview: () => Promise<ProfileOverview>;
+  getCurrentUserProfile: (userId: string) => Promise<UserProfile | null>;
+  getProfileOverview: (userId: string) => Promise<ProfileOverview>;
   getProfileById: (profileId: string) => Promise<UserProfile | null>;
-  updateUserProfile: (input: ProfileFormData) => Promise<UserProfile>;
-  updateProfileVisibility: (visibility: ProfileVisibility) => Promise<UserProfile>;
-  uploadProfileAvatar: (avatar: unknown) => Promise<UserProfile>;
+  updateUserProfile: (
+    userId: string,
+    input: UpdateProfileFormData,
+  ) => Promise<UserProfile>;
 };
 
-// TODO: Connect profile reads through the existing API client after the backend
-// provides endpoint and response contracts. No network request is made here.
-// TODO: Add profile and avatar update operations after their request/response
-// contracts are provided; do not assume endpoints or HTTP methods.
-export const profileService: ProfileService = mockProfileService;
+function formatUserType(userType: string) {
+  return userType
+    .toLowerCase()
+    .split('_')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+function mapUserToProfile(user: UserRecord): UserProfile {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    phone: user.phone,
+    avatarUrl: user.avatarUrl,
+    designation: formatUserType(user.userType),
+    specialization: '',
+    location: '',
+    experienceLevel: '',
+    bio: '',
+    interests: '',
+  };
+}
+
+async function getProfileById(profileId: string): Promise<UserProfile | null> {
+  const users = await getUsers();
+  const user = users.find(({ id }) => id === profileId);
+  return user ? mapUserToProfile(user) : null;
+}
+
+export const profileService: ProfileService = {
+  async getCurrentUserProfile(userId) {
+    return getProfileById(userId);
+  },
+
+  async getProfileOverview(userId) {
+    const skills = await getUserSkills(userId);
+    return {
+      stats: {
+        skills: skills.length,
+        projects: null,
+      },
+    };
+  },
+
+  getProfileById,
+
+  async updateUserProfile(userId, input) {
+    const user = await updateUser(userId, {
+      name: input.name.trim(),
+      ...(input.email.trim() ? { email: input.email.trim() } : {}),
+      ...(input.phone.trim() ? { phone: input.phone.trim() } : {}),
+    });
+    return mapUserToProfile(user);
+  },
+};

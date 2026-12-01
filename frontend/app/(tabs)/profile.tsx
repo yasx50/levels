@@ -23,12 +23,27 @@ import {
   ProfileOverviewHeading,
 } from '@/components/profile/ProfileSections';
 import { AuthColors } from '@/constants/theme';
-import { useProfile } from '@/hooks/useProfile';
+import {
+  useProfile,
+  useProfileLevel,
+  useProfileOverview,
+} from '@/hooks/useProfile';
 import type { UserProfile } from '@/types/profile';
 
 export default function Profile() {
   const { data, error, isPending, isRefetching, refetch } = useProfile();
-  const profile = data?.profile;
+  const profile = data ?? null;
+  const { data: overview, error: overviewError, isPending: overviewPending } =
+    useProfileOverview(profile?.id ?? '');
+  const { data: level, error: levelError } = useProfileLevel(profile?.id ?? '');
+  const profileWithLevel = profile
+    ? {
+        ...profile,
+        experienceLevel: level?.level
+          ? `${level.level.name} · Level ${level.levelNumber}`
+          : '',
+      }
+    : null;
 
   const shareProfile = useCallback(async (profile: UserProfile) => {
     try {
@@ -99,7 +114,12 @@ export default function Profile() {
           </View>
         ) : profile ? (
           <>
-            <ProfileInfo profile={profile} />
+            <ProfileInfo profile={profileWithLevel ?? profile} />
+            {levelError ? (
+              <Text style={styles.auxiliaryError}>
+                Your level information is temporarily unavailable.
+              </Text>
+            ) : null}
             <ProfileActions
               onEdit={() => router.push('/profile/edit')}
               onShare={() => {
@@ -108,8 +128,14 @@ export default function Profile() {
             />
             <ProfileBioCard profile={profile} />
             <ProfileOverviewHeading />
-            {data?.overview ? (
-              <ProfileOverviewCard overview={data.overview} />
+            {overview ? <ProfileOverviewCard overview={overview} /> : null}
+            {overviewPending ? (
+              <Text style={styles.auxiliaryState}>Loading your skills...</Text>
+            ) : null}
+            {overviewError ? (
+              <Text style={styles.auxiliaryError}>
+                Your skills could not be loaded.
+              </Text>
             ) : null}
           </>
         ) : (
@@ -117,16 +143,18 @@ export default function Profile() {
             <View style={styles.emptyIcon}>
               <Ionicons color={AuthColors.primary} name="person-outline" size={23} />
             </View>
-            <Text style={styles.stateTitle}>Your profile is ready to take shape</Text>
+            <Text style={styles.stateTitle}>We couldn&apos;t find your profile</Text>
             <Text style={styles.stateText}>
-              Add your professional details and tell your network what you do.
+              Your account is not connected to a user profile yet.
             </Text>
             <Pressable
               accessibilityRole="button"
               style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
-              onPress={() => router.push('/profile/edit')}
+              onPress={() => {
+                void refetch();
+              }}
             >
-              <Text style={styles.retryText}>Complete profile</Text>
+              <Text style={styles.retryText}>Try again</Text>
             </Pressable>
           </View>
         )}
@@ -169,6 +197,18 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 17,
     marginTop: 7,
+    textAlign: 'center',
+  },
+  auxiliaryState: {
+    color: AuthColors.secondary,
+    fontSize: 11,
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  auxiliaryError: {
+    color: AuthColors.secondary,
+    fontSize: 10,
+    marginBottom: 8,
     textAlign: 'center',
   },
   retryButton: {

@@ -1,41 +1,67 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { useAuth } from '@/context/AuthContext';
 import { profileService } from '@/services/profile';
-import type { ProfileFormData } from '@/types/profile';
+import { getUserLevel } from '@/services/users';
+import type { UpdateProfileFormData } from '@/types/profile';
 
 export const profileKeys = {
   all: ['profile'] as const,
-  current: () => [...profileKeys.all, 'current'] as const,
-  overview: () => [...profileKeys.all, 'overview'] as const,
+  current: (userId: string) => [...profileKeys.all, 'current', userId] as const,
+  overview: (userId: string) => [...profileKeys.all, 'overview', userId] as const,
+  level: (userId: string) => [...profileKeys.all, 'level', userId] as const,
   detail: (profileId: string) => [...profileKeys.all, 'detail', profileId] as const,
 };
 
 export function useProfile() {
+  const { user } = useAuth();
+  const userId = user?.id ?? '';
+
   return useQuery({
-    queryKey: profileKeys.current(),
-    queryFn: async () => {
-      const [profile, overview] = await Promise.all([
-        profileService.getCurrentUserProfile(),
-        profileService.getProfileOverview(),
-      ]);
-      return { profile, overview };
-    },
+    queryKey: profileKeys.current(userId),
+    queryFn: () => profileService.getCurrentUserProfile(userId),
+    enabled: Boolean(userId),
+  });
+}
+
+export function useProfileOverview(userId: string) {
+  return useQuery({
+    queryKey: profileKeys.overview(userId),
+    queryFn: () => profileService.getProfileOverview(userId),
+    enabled: Boolean(userId),
+  });
+}
+
+export function useProfileLevel(userId: string) {
+  return useQuery({
+    queryKey: profileKeys.level(userId),
+    queryFn: () => getUserLevel(userId),
+    enabled: Boolean(userId),
   });
 }
 
 export function useUpdateProfile() {
   const queryClient = useQueryClient();
+  const { updateAuthenticatedUser } = useAuth();
 
   return useMutation({
-    mutationFn: (input: ProfileFormData) =>
-      profileService.updateUserProfile(input),
-    onSuccess: async (profile) => {
-      queryClient.setQueryData(
-        profileKeys.current(),
-        (current: { profile: typeof profile; overview: unknown } | undefined) =>
-          current ? { ...current, profile } : current,
-      );
-      await queryClient.invalidateQueries({ queryKey: profileKeys.current() });
+    mutationFn: ({
+      userId,
+      input,
+    }: {
+      userId: string;
+      input: UpdateProfileFormData;
+    }) => profileService.updateUserProfile(userId, input),
+    onSuccess: async (profile, { userId }) => {
+      queryClient.setQueryData(profileKeys.current(userId), profile);
+      updateAuthenticatedUser({
+        name: profile.name,
+        email: profile.email ?? null,
+        image: profile.avatarUrl,
+      });
+      await queryClient.invalidateQueries({
+        queryKey: profileKeys.current(userId),
+      });
     },
   });
 }

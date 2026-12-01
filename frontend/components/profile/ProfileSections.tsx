@@ -197,7 +197,7 @@ function OverviewStat({
 }: {
   icon: 'sparkles-outline' | 'briefcase-outline';
   label: string;
-  value: number;
+  value: number | null;
 }) {
   return (
     <View style={styles.stat}>
@@ -205,7 +205,7 @@ function OverviewStat({
         <Ionicons color={AuthColors.primary} name={icon} size={15} />
         <Text style={styles.statLabel}>{label}</Text>
       </View>
-      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statValue}>{value ?? '—'}</Text>
       <Text style={styles.statCaption}>{label.toLowerCase()} added</Text>
     </View>
   );

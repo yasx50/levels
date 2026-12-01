@@ -31,7 +31,9 @@ const mockProfileOverview: ProfileOverview = {
 function cloneProfile(profile: UserProfile): UserProfile {
   return {
     ...profile,
-    profileVisibility: { ...profile.profileVisibility },
+    ...(profile.profileVisibility
+      ? { profileVisibility: { ...profile.profileVisibility } }
+      : {}),
   };
 }
 

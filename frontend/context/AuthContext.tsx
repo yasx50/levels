@@ -22,7 +22,7 @@ type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'error';
 type AuthUser = {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
   image?: string | null;
 };
 
@@ -30,6 +30,9 @@ type AuthContextValue = {
   status: AuthStatus;
   sessionError: string | null;
   user: AuthUser | null;
+  updateAuthenticatedUser: (
+    updates: Partial<Pick<AuthUser, 'name' | 'email' | 'image'>>,
+  ) => void;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   retrySession: () => Promise<void>;
@@ -143,16 +146,32 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }, [handleUnauthorized]);
 
+  const updateAuthenticatedUser = useCallback(
+    (updates: Partial<Pick<AuthUser, 'name' | 'email' | 'image'>>) => {
+      setUser((current) => (current ? { ...current, ...updates } : current));
+    },
+    [],
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
       sessionError,
       user,
+      updateAuthenticatedUser,
       signIn,
       signOut,
       retrySession: restoreSession,
     }),
-    [status, sessionError, user, signIn, signOut, restoreSession],
+    [
+      status,
+      sessionError,
+      user,
+      updateAuthenticatedUser,
+      signIn,
+      signOut,
+      restoreSession,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
