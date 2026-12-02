@@ -61,3 +61,36 @@ export type CreateSkillInput = {
 };
 
 export type UpdateSkillInput = Partial<CreateSkillInput>;
+
+export type SkillLibraryItem = {
+  id: string;
+  name: string;
+  category: SkillCategory;
+  associatedUsers?: number;
+};
+
+export type SelectedSkill = {
+  id: string;
+  name: string;
+  category: SkillCategory;
+  experienceYears: number;
+  experienceMonths: number;
+  isExistingProfileSkill: boolean;
+};
+
+export type SkillFormData = {
+  name: string;
+  category: SkillCategory | null;
+};
+
+export type UserSkill = {
+  id: string;
+  skillId: string;
+  name: string;
+  category: SkillCategory;
+  status?: string;
+  acknowledgementCount: number;
+  evidenceCount: number;
+  experienceYears: number;
+  experienceMonths: number;
+};

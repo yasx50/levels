@@ -126,18 +126,24 @@ const initialSkills: Skill[] = [
   },
 ];
 
-const suggestedSkills: { name: string; category: SkillCategory }[] = [
-  { name: 'React', category: 'Frontend' },
-  { name: 'React Native', category: 'Frontend' },
-  { name: 'TypeScript', category: 'Programming' },
-  { name: 'Node.js', category: 'Backend' },
-  { name: 'Python', category: 'Programming' },
-  { name: 'UI/UX Design', category: 'Design' },
-  { name: 'Product Design', category: 'Design' },
-  { name: 'Data Analysis', category: 'Data' },
-  { name: 'SQL', category: 'Data' },
-  { name: 'Product Management', category: 'Product' },
-];
+export const mockSkillLibrary = [
+  { id: 'skill-react', name: 'React', category: 'Frontend', associatedUsers: 284 },
+  { id: 'skill-react-native', name: 'React Native', category: 'Frontend', associatedUsers: 96 },
+  { id: 'skill-typescript', name: 'TypeScript', category: 'Programming', associatedUsers: 221 },
+  { id: 'skill-node', name: 'Node.js', category: 'Backend', associatedUsers: 174 },
+  { id: 'skill-python', name: 'Python', category: 'Programming', associatedUsers: 308 },
+  { id: 'skill-uiux', name: 'UI/UX Design', category: 'Design', associatedUsers: 192 },
+  { id: 'skill-product-design', name: 'Product Design', category: 'Design', associatedUsers: 138 },
+  { id: 'skill-data-analysis', name: 'Data Analysis', category: 'Data', associatedUsers: 163 },
+  { id: 'skill-sql', name: 'SQL', category: 'Data', associatedUsers: 247 },
+  { id: 'skill-product-management', name: 'Product Management', category: 'Product', associatedUsers: 121 },
+  { id: 'skill-machine-learning', name: 'Machine Learning', category: 'Data', associatedUsers: 205 },
+  { id: 'skill-backend', name: 'Backend Development', category: 'Backend', associatedUsers: 188 },
+  { id: 'skill-cloud', name: 'Cloud Computing', category: 'Other', associatedUsers: 154 },
+] as const;
+
+const suggestedSkills: { name: string; category: SkillCategory }[] =
+  mockSkillLibrary.map(({ name, category }) => ({ name, category }));
 
 let skills = initialSkills.map(cloneSkill);
 

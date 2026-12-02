@@ -1,287 +1,909 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { SkillCard } from '@/components/skills/SkillCard';
+import { DashboardHeader } from '@/components/home/DashboardHeader';
 import { AuthColors } from '@/constants/theme';
-import { useSkills } from '@/hooks/useSkills';
+import { useAuth } from '@/context/AuthContext';
+import { profileKeys } from '@/hooks/useProfile';
+import { skillKeys, useSkills } from '@/hooks/useSkills';
+import { mockSkillLibrary } from '@/services/skills.mock';
+import {
+  SKILL_CATEGORIES,
+  type Skill,
+  type SkillCategory,
+  type SkillLibraryItem,
+  type SelectedSkill,
+  type UserSkill,
+} from '@/types/skills';
+
+const EXPERIENCE_OPTIONS = [
+  { label: 'Less than 1 year', years: 0, months: 6 },
+  { label: '1 year', years: 1, months: 0 },
+  { label: '2 years', years: 2, months: 0 },
+  { label: '3 years', years: 3, months: 0 },
+  { label: '4 years', years: 4, months: 0 },
+  { label: '5+ years', years: 5, months: 0 },
+] as const;
 
 export default function Skills() {
-  const { data: skills, error, isPending, isRefetching, refetch } = useSkills();
-  const errorMessage =
-    error instanceof Error ? error.message : 'Something went wrong while loading your skills.';
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const { data: profileSkills = [], error, isPending, isRefetching, refetch } =
+    useSkills();
+  const [library, setLibrary] = useState<SkillLibraryItem[]>([
+    ...mockSkillLibrary.map((skill) => ({ ...skill })),
+  ]);
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState<SkillCategory | 'All'>('All');
+  const [selected, setSelected] = useState<SelectedSkill[]>([]);
+  const [customVisible, setCustomVisible] = useState(false);
+  const [customName, setCustomName] = useState('');
+  const [customCategory, setCustomCategory] = useState<SkillCategory | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [isAdding, setIsAdding] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const normalizedSearch = search.trim().toLowerCase();
+  const visibleLibrary = useMemo(
+    () =>
+      library.filter((skill) => {
+        const matchesCategory = category === 'All' || skill.category === category;
+        const matchesSearch =
+          !normalizedSearch ||
+          skill.name.toLowerCase().includes(normalizedSearch) ||
+          skill.category.toLowerCase().includes(normalizedSearch);
+        return matchesCategory && matchesSearch;
+      }),
+    [category, library, normalizedSearch],
+  );
+
+  const profileSkillItems: UserSkill[] = profileSkills.map((skill) => ({
+    id: skill.id,
+    skillId: skill.id,
+    name: skill.name,
+    category: skill.category,
+    status: skill.progress >= 75 ? 'Advanced' : 'Learning',
+    acknowledgementCount: skill.acknowledgements,
+    evidenceCount: skill.evidence.length,
+    experienceYears: skill.experienceYears,
+    experienceMonths: skill.experienceMonths,
+  }));
+
+  const evidenceCount = profileSkills.reduce(
+    (total, skill) => total + skill.evidence.length,
+    0,
+  );
+  const claimedCount = profileSkills.length;
+
+  const toggleSelection = (skill: SkillLibraryItem) => {
+    setFeedback(null);
+    if (profileSkillItems.some((profileSkill) => profileSkill.name.toLowerCase() === skill.name.toLowerCase())) {
+      return;
+    }
+    setSelected((current) => {
+      if (current.some((item) => item.id === skill.id)) {
+        return current.filter((item) => item.id !== skill.id);
+      }
+      return [
+        ...current,
+        {
+          id: skill.id,
+          name: skill.name,
+          category: skill.category,
+          experienceYears: 0,
+          experienceMonths: 0,
+          isExistingProfileSkill: false,
+        },
+      ];
+    });
+  };
+
+  const setExperience = (skillId: string, years: number, months: number) => {
+    setSelected((current) =>
+      current.map((skill) =>
+        skill.id === skillId
+          ? { ...skill, experienceYears: years, experienceMonths: months }
+          : skill,
+      ),
+    );
+  };
+
+  const removeProfileSkill = (skillId: string) => {
+    Alert.alert(
+      'Remove skill',
+      'This will remove the skill from your profile, not from the SEN skill library.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: () => {
+            queryClient.setQueryData<Skill[]>(
+              skillKeys.list(),
+              (current = []) => current.filter((skill) => skill.id !== skillId),
+            );
+            queryClient.setQueryData(
+              profileKeys.overview(user?.id ?? ''),
+              (current: { stats: { skills: number; projects: number | null } } | undefined) => {
+                if (!current) return current;
+                return {
+                  stats: {
+                    ...current.stats,
+                    skills: Math.max(0, current.stats.skills - 1),
+                  },
+                };
+              },
+            );
+            setFeedback('Skill removed from your profile.');
+          },
+        },
+      ],
+    );
+  };
+
+  const submitCustomSkill = () => {
+    const name = customName.trim();
+    if (!name) {
+      setFormError('Enter a skill name to continue.');
+      return;
+    }
+    if (!customCategory) {
+      setFormError('Choose a category for this skill.');
+      return;
+    }
+
+    const existing = library.find(
+      (skill) => skill.name.trim().toLowerCase() === name.toLowerCase(),
+    );
+    if (existing) {
+      setFormError(`“${existing.name}” already exists. Select it from the library instead.`);
+      return;
+    }
+    if (
+      profileSkills.some(
+        (skill) => skill.name.trim().toLowerCase() === name.toLowerCase(),
+      )
+    ) {
+      setFormError('You have already added this skill to your profile.');
+      return;
+    }
+
+    const created: SkillLibraryItem = {
+      id: `custom-${Date.now()}`,
+      name,
+      category: customCategory,
+      associatedUsers: 0,
+    };
+    setLibrary((current) => [created, ...current]);
+    setSelected((current) => [
+      ...current.filter((item) => item.id !== created.id),
+      {
+        id: created.id,
+        name: created.name,
+        category: created.category,
+        experienceYears: 0,
+        experienceMonths: 0,
+        isExistingProfileSkill: false,
+      },
+    ]);
+    setCustomVisible(false);
+    setCustomName('');
+    setCustomCategory(null);
+    setFormError(null);
+    setFeedback('Custom skill created and selected.');
+  };
+
+  const addSelectedSkills = () => {
+    const newSelections = selected.filter(
+      (item) =>
+        !profileSkills.some(
+          (profileSkill) =>
+            profileSkill.name.toLowerCase() === item.name.toLowerCase(),
+        ),
+    );
+    if (newSelections.length === 0) {
+      return;
+    }
+
+    setIsAdding(true);
+    setTimeout(() => {
+      queryClient.setQueryData<Skill[]>(
+        skillKeys.list(),
+        (current = []) => [
+          ...newSelections.map((item): Skill => ({
+            id: item.id.startsWith('custom-')
+              ? item.id
+              : item.id,
+            name: item.name,
+            category: item.category,
+            experienceYears: item.experienceYears,
+            experienceMonths: item.experienceMonths,
+            proficiency: 'Beginner',
+            acknowledgements: 0,
+            progress: 25,
+            description: 'Add a short description to tell your story.',
+            evidence: [],
+            people: [],
+            statistics: {
+              acknowledgements: 0,
+              evidenceItems: 0,
+              experienceYears: item.experienceYears,
+              momentum30Days: 0,
+            },
+          })),
+          ...current,
+        ],
+      );
+      queryClient.setQueryData(
+        profileKeys.overview(user?.id ?? ''),
+        (current: { stats: { skills: number; projects: number | null } } | undefined) => {
+          if (!current) return current;
+          return {
+            stats: {
+              ...current.stats,
+              skills: current.stats.skills + newSelections.length,
+            },
+          };
+        },
+      );
+      setIsAdding(false);
+      setSelected([]);
+      setFeedback(
+        `${newSelections.length} ${newSelections.length === 1 ? 'skill' : 'skills'} added to your profile.`,
+      );
+    }, 350);
+  };
+
+  const newSelectionCount = selected.length;
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <ScrollView
         contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             colors={[AuthColors.primary]}
             refreshing={isRefetching}
             tintColor={AuthColors.primary}
-            onRefresh={() => {
-              void refetch();
-            }}
+            onRefresh={() => void refetch()}
           />
         }
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.header}>
-          <View style={styles.heading}>
-            <Text style={styles.title}>My Skills</Text>
-            <Text style={styles.subtitle}>Build your professional identity.</Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
-            onPress={() => router.push('/skills/add')}
-          >
-            <Ionicons color={AuthColors.card} name="add" size={19} />
-            <Text style={styles.addButtonText}>Add Skill</Text>
-          </Pressable>
+        <DashboardHeader avatar={user?.image} />
+
+        <View style={styles.introduction}>
+          <Text style={styles.title}>Skills</Text>
+          <Text style={styles.subtitle}>
+            Build your skill profile
+          </Text>
+          <Text style={styles.description}>
+            Show what you know, what you&apos;re learning, and what you want to grow.
+          </Text>
         </View>
 
-        <View style={styles.countRow}>
-          <Text style={styles.countLabel}>Your skills</Text>
-          <View style={styles.countBadge}>
-            <Text style={styles.countText}>{skills?.length ?? 0}</Text>
+        {feedback ? (
+          <View accessibilityRole="alert" style={styles.feedback}>
+            <Ionicons color={AuthColors.primary} name="checkmark-circle-outline" size={17} />
+            <Text style={styles.feedbackText}>{feedback}</Text>
           </View>
+        ) : null}
+
+        <View style={styles.overviewCard}>
+          <OverviewStat label="Total skills" value={profileSkills.length} />
+          <View style={styles.overviewDivider} />
+          <OverviewStat label="Claimed" value={claimedCount} />
+          <View style={styles.overviewDivider} />
+          <OverviewStat label="With evidence" value={evidenceCount} />
         </View>
 
-        {isPending && (
+        <View style={styles.sectionHeading}>
+          <Text style={styles.sectionTitle}>Add skills</Text>
+        </View>
+
+        <View style={styles.searchBox}>
+          <Ionicons color={AuthColors.muted} name="search-outline" size={18} />
+          <TextInput
+            accessibilityLabel="Search skills in SEN"
+            autoCapitalize="none"
+            placeholder="Search skills in SEN"
+            placeholderTextColor={AuthColors.muted}
+            style={styles.searchInput}
+            value={search}
+            onChangeText={setSearch}
+          />
+          {search ? (
+            <Pressable accessibilityLabel="Clear search" hitSlop={8} onPress={() => setSearch('')}>
+              <Ionicons color={AuthColors.secondary} name="close-circle" size={18} />
+            </Pressable>
+          ) : null}
+        </View>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.categoryRow}
+        >
+          <CategoryChip
+            label="All"
+            selected={category === 'All'}
+            onPress={() => setCategory('All')}
+          />
+          {SKILL_CATEGORIES.map((item) => (
+            <CategoryChip
+              key={item}
+              label={item}
+              selected={category === item}
+              onPress={() => setCategory(item)}
+            />
+          ))}
+        </ScrollView>
+
+        {isPending ? (
           <View style={styles.statePanel}>
             <ActivityIndicator color={AuthColors.primary} />
-            <Text style={styles.stateText}>Loading your skills...</Text>
-            <View style={styles.skeletonCard} />
-            <View style={styles.skeletonCard} />
+            <Text style={styles.stateText}>Loading skills...</Text>
           </View>
-        )}
-
-        {error && (
+        ) : error ? (
           <View style={styles.statePanel}>
-            <Ionicons color={AuthColors.primary} name="cloud-offline-outline" size={25} />
             <Text style={styles.stateTitle}>We couldn&apos;t load your skills</Text>
-            <Text style={styles.stateText}>{errorMessage}</Text>
-            <Pressable
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
-              onPress={() => {
-                void refetch();
-              }}
-            >
+            <Text style={styles.stateText}>
+              {error instanceof Error ? error.message : 'Please try again.'}
+            </Text>
+            <Pressable style={styles.retryButton} onPress={() => void refetch()}>
               <Text style={styles.retryText}>Try again</Text>
             </Pressable>
           </View>
+        ) : visibleLibrary.length === 0 ? (
+          <View style={styles.statePanel}>
+            <Ionicons color={AuthColors.muted} name="search-outline" size={24} />
+            <Text style={styles.stateTitle}>No skills found</Text>
+            <Text style={styles.stateText}>Try another name or category.</Text>
+          </View>
+        ) : (
+          visibleLibrary.map((skill) => {
+            const isProfileSkill = profileSkillItems.some(
+              (item) => item.name.toLowerCase() === skill.name.toLowerCase(),
+            );
+            const isSelected = selected.some((item) => item.id === skill.id);
+            return (
+              <Pressable
+                key={skill.id}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: isSelected, disabled: isProfileSkill }}
+                style={[
+                  styles.libraryCard,
+                  isSelected && styles.libraryCardSelected,
+                  isProfileSkill && styles.libraryCardDisabled,
+                ]}
+                onPress={() => toggleSelection(skill)}
+              >
+                <View style={styles.libraryText}>
+                  <Text style={styles.libraryName}>{skill.name}</Text>
+                  <Text style={styles.libraryCategory}>{skill.category}</Text>
+                  {skill.associatedUsers ? (
+                    <Text style={styles.associatedUsers}>
+                      {skill.associatedUsers} SEN users
+                    </Text>
+                  ) : null}
+                </View>
+                {isProfileSkill ? (
+                  <Text style={styles.profileBadge}>Added</Text>
+                ) : (
+                  <Ionicons
+                    color={isSelected ? AuthColors.primary : AuthColors.muted}
+                    name={isSelected ? 'checkbox' : 'square-outline'}
+                    size={24}
+                  />
+                )}
+              </Pressable>
+            );
+          })
         )}
 
-        {skills?.length === 0 && !error && (
-          <View style={styles.emptyPanel}>
-            <View style={styles.emptyIcon}>
-              <Ionicons color={AuthColors.primary} name="sparkles-outline" size={24} />
+        <Pressable
+          accessibilityRole="button"
+          style={styles.customButton}
+          onPress={() => {
+            setFormError(null);
+            setCustomVisible(true);
+          }}
+        >
+          <Ionicons color={AuthColors.primary} name="add-circle-outline" size={20} />
+          <Text style={styles.customButtonText}>Can&apos;t find your skill? Add a custom skill</Text>
+        </Pressable>
+
+        {selected.length > 0 ? (
+          <>
+            <View style={styles.sectionHeading}>
+              <Text style={styles.sectionTitle}>Selected skills</Text>
+              <Text style={styles.resultCount}>{selected.length}</Text>
             </View>
+            {selected.map((skill) => (
+              <View key={skill.id} style={styles.selectedCard}>
+                <View style={styles.selectedHeading}>
+                  <View style={styles.libraryText}>
+                    <Text style={styles.libraryName}>{skill.name}</Text>
+                    <Text style={styles.libraryCategory}>{skill.category}</Text>
+                  </View>
+                  <Pressable
+                    accessibilityLabel={`Remove ${skill.name}`}
+                    hitSlop={8}
+                    onPress={() =>
+                      setSelected((current) =>
+                        current.filter((item) => item.id !== skill.id),
+                      )
+                    }
+                  >
+                    <Ionicons color={AuthColors.secondary} name="close-circle" size={21} />
+                  </Pressable>
+                </View>
+                <Text style={styles.experienceLabel}>Years of experience</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.experienceRow}
+                >
+                  {EXPERIENCE_OPTIONS.map((option) => {
+                    const isSelected =
+                      skill.experienceYears === option.years &&
+                      skill.experienceMonths === option.months;
+                    return (
+                      <Pressable
+                        key={option.label}
+                        accessibilityRole="button"
+                        style={[
+                          styles.experienceChip,
+                          isSelected && styles.experienceChipSelected,
+                        ]}
+                        onPress={() =>
+                          setExperience(skill.id, option.years, option.months)
+                        }
+                      >
+                        <Text
+                          style={[
+                            styles.experienceText,
+                            isSelected && styles.experienceTextSelected,
+                          ]}
+                        >
+                          {option.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            ))}
+          </>
+        ) : null}
+
+        {profileSkillItems.length > 0 ? (
+          <>
+            <View style={styles.sectionHeading}>
+              <Text style={styles.sectionTitle}>Your skills</Text>
+              <Text style={styles.resultCount}>{profileSkillItems.length}</Text>
+            </View>
+            {profileSkillItems.map((skill) => (
+              <View key={skill.id} style={styles.profileSkillCard}>
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.profileSkillLink}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/skills/[skillId]',
+                      params: { skillId: skill.skillId },
+                    })
+                  }
+                >
+                  <View style={styles.libraryText}>
+                    <Text style={styles.libraryName}>{skill.name}</Text>
+                    <Text style={styles.libraryCategory}>{skill.category}</Text>
+                  </View>
+                  <Ionicons color={AuthColors.muted} name="chevron-forward" size={17} />
+                </Pressable>
+                <View style={styles.profileMeta}>
+                  <Text style={styles.profileMetaText}>
+                    {skill.status ?? 'Learning'}
+                  </Text>
+                  <Text style={styles.profileMetaText}>
+                    {skill.experienceYears > 0
+                      ? `${skill.experienceYears}y`
+                      : skill.experienceMonths > 0
+                        ? `${skill.experienceMonths}mo`
+                        : 'New skill'}
+                  </Text>
+                  <Text style={styles.profileMetaText}>
+                    {skill.evidenceCount} evidence
+                  </Text>
+                  <Pressable
+                    accessibilityLabel={`Remove ${skill.name}`}
+                    accessibilityRole="button"
+                    hitSlop={8}
+                    onPress={() => removeProfileSkill(skill.id)}
+                  >
+                    <Ionicons color="#A33B2B" name="trash-outline" size={18} />
+                  </Pressable>
+                </View>
+              </View>
+            ))}
+          </>
+        ) : (
+          <View style={styles.emptyPanel}>
+            <Ionicons color={AuthColors.primary} name="sparkles-outline" size={24} />
             <Text style={styles.emptyTitle}>Your skills tell your story</Text>
             <Text style={styles.emptyDescription}>
-              Add the skills you use every day. Build a clear professional profile and make it
-              easier for people to recognize your strengths.
+              Select skills above and add them to build your profile.
             </Text>
-            <Pressable
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.emptyButton, pressed && styles.pressed]}
-              onPress={() => router.push('/skills/add')}
-            >
-              <Ionicons color={AuthColors.card} name="add" size={19} />
-              <Text style={styles.addButtonText}>Add Your First Skill</Text>
-            </Pressable>
           </View>
         )}
 
-        {skills?.map((skill) => (
-          <SkillCard
-            key={skill.id}
-            skill={skill}
-            onPress={() =>
-              router.push({
-                pathname: '/skills/[skillId]',
-                params: { skillId: skill.id },
-              })
-            }
-          />
-        ))}
+        <Pressable
+          accessibilityRole="button"
+          disabled={newSelectionCount === 0 || isAdding}
+          style={[
+            styles.addButton,
+            (newSelectionCount === 0 || isAdding) && styles.addButtonDisabled,
+          ]}
+          onPress={addSelectedSkills}
+        >
+          {isAdding ? (
+            <ActivityIndicator color={AuthColors.card} />
+          ) : (
+            <Text style={styles.addButtonText}>
+              Add Skills{newSelectionCount > 0 ? ` (${newSelectionCount})` : ''}
+            </Text>
+          )}
+        </Pressable>
       </ScrollView>
+
+      <Modal
+        animationType="slide"
+        presentationStyle="pageSheet"
+        transparent
+        visible={customVisible}
+        onRequestClose={() => setCustomVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Add a custom skill</Text>
+              <Pressable
+                accessibilityLabel="Close"
+                hitSlop={8}
+                onPress={() => setCustomVisible(false)}
+              >
+                <Ionicons color={AuthColors.text} name="close" size={22} />
+              </Pressable>
+            </View>
+
+            <Text style={styles.label}>Skill name *</Text>
+            <TextInput
+              autoCapitalize="words"
+              maxLength={60}
+              placeholder="Enter skill name"
+              placeholderTextColor={AuthColors.muted}
+              style={styles.formInput}
+              value={customName}
+              onChangeText={(value) => {
+                setCustomName(value);
+                setFormError(null);
+              }}
+            />
+
+            <Text style={styles.label}>Category *</Text>
+            <View style={styles.categoryGrid}>
+              {SKILL_CATEGORIES.map((item) => (
+                <CategoryChip
+                  key={item}
+                  label={item}
+                  selected={customCategory === item}
+                  onPress={() => setCustomCategory(item)}
+                />
+              ))}
+            </View>
+
+            {formError ? (
+              <View accessibilityRole="alert" style={styles.errorBanner}>
+                <Text style={styles.errorText}>{formError}</Text>
+              </View>
+            ) : null}
+
+            <Pressable
+              accessibilityRole="button"
+              style={styles.modalSubmit}
+              onPress={submitCustomSkill}
+            >
+              <Text style={styles.addButtonText}>Create & Select</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
+function OverviewStat({ label, value }: { label: string; value: number }) {
+  return (
+    <View style={styles.overviewStat}>
+      <Text style={styles.overviewValue}>{value}</Text>
+      <Text style={styles.overviewLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function CategoryChip({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      style={[styles.categoryChip, selected && styles.categoryChipSelected]}
+      onPress={onPress}
+    >
+      <Text style={[styles.categoryText, selected && styles.categoryTextSelected]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  safeArea: {
-    backgroundColor: AuthColors.background,
-    flex: 1,
-  },
+  safeArea: { backgroundColor: AuthColors.background, flex: 1 },
   content: {
     alignSelf: 'center',
     maxWidth: 560,
-    paddingBottom: 24,
+    paddingBottom: 32,
     paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingTop: 7,
     width: '100%',
   },
-  header: {
+  introduction: { marginBottom: 16 },
+  title: { color: AuthColors.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
+  subtitle: { color: AuthColors.primary, fontSize: 14, fontWeight: '700', marginTop: 7 },
+  description: { color: AuthColors.secondary, fontSize: 12, lineHeight: 18, marginTop: 5 },
+  feedback: {
+    alignItems: 'center',
+    backgroundColor: '#F8EEE8',
+    borderColor: '#EAD1C5',
+    borderRadius: 10,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 7,
+    marginBottom: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  feedbackText: { color: AuthColors.primary, flex: 1, fontSize: 11, fontWeight: '600' },
+  overviewCard: {
+    backgroundColor: AuthColors.card,
+    borderColor: AuthColors.border,
+    borderRadius: 15,
+    borderWidth: 1,
+    flexDirection: 'row',
+    marginBottom: 20,
+    paddingVertical: 14,
+  },
+  overviewStat: { alignItems: 'center', flex: 1 },
+  overviewValue: { color: AuthColors.text, fontSize: 18, fontWeight: '800' },
+  overviewLabel: { color: AuthColors.secondary, fontSize: 9, marginTop: 3 },
+  overviewDivider: { backgroundColor: AuthColors.border, width: 1 },
+  sectionHeading: {
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 25,
+    marginBottom: 10,
+    marginTop: 20,
   },
-  heading: {
-    flex: 1,
-    paddingRight: 10,
-  },
-  title: {
-    color: AuthColors.text,
-    fontSize: 26,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-  },
-  subtitle: {
-    color: AuthColors.secondary,
-    fontSize: 12,
-    marginTop: 5,
-  },
-  addButton: {
-    alignItems: 'center',
-    backgroundColor: AuthColors.primary,
-    borderRadius: 11,
-    flexDirection: 'row',
-    gap: 4,
-    justifyContent: 'center',
-    minHeight: 44,
-    paddingHorizontal: 12,
-  },
-  addButtonText: {
-    color: AuthColors.card,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  countRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 12,
-  },
-  countLabel: {
-    color: AuthColors.text,
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  countBadge: {
-    alignItems: 'center',
-    backgroundColor: AuthColors.iconBackground,
-    borderRadius: 12,
-    minWidth: 23,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-  },
-  countText: {
-    color: AuthColors.secondary,
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  statePanel: {
+  sectionTitle: { color: AuthColors.text, fontSize: 17, fontWeight: '800' },
+  resultCount: { color: AuthColors.secondary, fontSize: 11, fontWeight: '700' },
+  searchBox: {
     alignItems: 'center',
     backgroundColor: AuthColors.card,
     borderColor: AuthColors.border,
-    borderRadius: 16,
+    borderRadius: 11,
     borderWidth: 1,
-    marginBottom: 16,
-    padding: 21,
+    flexDirection: 'row',
+    minHeight: 48,
+    paddingHorizontal: 13,
   },
-  stateTitle: {
-    color: AuthColors.text,
-    fontSize: 14,
-    fontWeight: '700',
-    marginTop: 10,
-  },
-  stateText: {
-    color: AuthColors.secondary,
-    fontSize: 11,
-    lineHeight: 17,
-    marginTop: 8,
-    textAlign: 'center',
-  },
-  skeletonCard: {
-    alignSelf: 'stretch',
-    backgroundColor: '#F3F1E9',
-    borderRadius: 12,
-    height: 85,
-    marginTop: 12,
-  },
-  retryButton: {
-    alignItems: 'center',
-    borderColor: AuthColors.primary,
-    borderRadius: 9,
-    borderWidth: 1,
-    justifyContent: 'center',
-    marginTop: 13,
-    minHeight: 38,
-    paddingHorizontal: 16,
-  },
-  retryText: {
-    color: AuthColors.primary,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  emptyPanel: {
+  searchInput: { color: AuthColors.text, flex: 1, fontSize: 13, paddingHorizontal: 10 },
+  categoryRow: { gap: 8, paddingBottom: 12, paddingTop: 10 },
+  categoryChip: {
     alignItems: 'center',
     backgroundColor: AuthColors.card,
     borderColor: AuthColors.border,
     borderRadius: 18,
     borderWidth: 1,
-    marginTop: 12,
-    paddingHorizontal: 24,
-    paddingVertical: 32,
-  },
-  emptyIcon: {
-    alignItems: 'center',
-    backgroundColor: '#F8EEE8',
-    borderRadius: 26,
-    height: 52,
     justifyContent: 'center',
-    width: 52,
+    minHeight: 36,
+    paddingHorizontal: 12,
   },
-  emptyTitle: {
-    color: AuthColors.text,
-    fontSize: 16,
-    fontWeight: '700',
-    marginTop: 16,
+  categoryChipSelected: { backgroundColor: '#F8EEE8', borderColor: AuthColors.primary },
+  categoryText: { color: AuthColors.secondary, fontSize: 10, fontWeight: '600' },
+  categoryTextSelected: { color: AuthColors.primary },
+  libraryCard: {
+    alignItems: 'center',
+    backgroundColor: AuthColors.card,
+    borderColor: AuthColors.border,
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+    minHeight: 70,
+    paddingHorizontal: 14,
   },
+  libraryCardSelected: { backgroundColor: '#FFF9F5', borderColor: AuthColors.primary },
+  libraryCardDisabled: { opacity: 0.58 },
+  libraryText: { flex: 1 },
+  libraryName: { color: AuthColors.text, fontSize: 13, fontWeight: '700' },
+  libraryCategory: { color: AuthColors.primary, fontSize: 10, marginTop: 3 },
+  associatedUsers: { color: AuthColors.secondary, fontSize: 9, marginTop: 4 },
+  profileBadge: { color: AuthColors.secondary, fontSize: 9, fontWeight: '700' },
+  customButton: {
+    alignItems: 'center',
+    backgroundColor: '#FAF9F5',
+    borderColor: AuthColors.border,
+    borderRadius: 11,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 8,
+    justifyContent: 'center',
+    marginTop: 7,
+    minHeight: 48,
+    paddingHorizontal: 12,
+  },
+  customButtonText: { color: AuthColors.primary, fontSize: 11, fontWeight: '700' },
+  selectedCard: {
+    backgroundColor: AuthColors.card,
+    borderColor: AuthColors.border,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 8,
+    padding: 12,
+  },
+  selectedHeading: { alignItems: 'center', flexDirection: 'row' },
+  experienceLabel: { color: AuthColors.secondary, fontSize: 9, marginTop: 10 },
+  experienceRow: { gap: 7, paddingTop: 7 },
+  experienceChip: {
+    borderColor: AuthColors.border,
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 9,
+    paddingVertical: 7,
+  },
+  experienceChipSelected: { backgroundColor: '#F8EEE8', borderColor: AuthColors.primary },
+  experienceText: { color: AuthColors.secondary, fontSize: 9 },
+  experienceTextSelected: { color: AuthColors.primary, fontWeight: '700' },
+  profileSkillCard: {
+    backgroundColor: AuthColors.card,
+    borderColor: AuthColors.border,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+  },
+  profileSkillLink: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    minHeight: 56,
+  },
+  profileMeta: {
+    alignItems: 'center',
+    borderTopColor: AuthColors.border,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    gap: 9,
+    minHeight: 38,
+  },
+  profileMetaText: { color: AuthColors.secondary, flex: 1, fontSize: 9 },
+  statePanel: {
+    alignItems: 'center',
+    backgroundColor: AuthColors.card,
+    borderColor: AuthColors.border,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 18,
+  },
+  stateTitle: { color: AuthColors.text, fontSize: 13, fontWeight: '700', marginTop: 8 },
+  stateText: { color: AuthColors.secondary, fontSize: 10, marginTop: 5, textAlign: 'center' },
+  retryButton: {
+    borderColor: AuthColors.primary,
+    borderRadius: 9,
+    borderWidth: 1,
+    marginTop: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  retryText: { color: AuthColors.primary, fontSize: 10, fontWeight: '700' },
+  emptyPanel: {
+    alignItems: 'center',
+    backgroundColor: AuthColors.card,
+    borderColor: AuthColors.border,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginTop: 8,
+    padding: 22,
+  },
+  emptyTitle: { color: AuthColors.text, fontSize: 14, fontWeight: '700', marginTop: 9 },
   emptyDescription: {
     color: AuthColors.secondary,
-    fontSize: 12,
-    lineHeight: 19,
-    marginTop: 8,
+    fontSize: 10,
+    lineHeight: 16,
+    marginTop: 5,
     textAlign: 'center',
   },
-  emptyButton: {
+  addButton: {
+    alignItems: 'center',
+    backgroundColor: AuthColors.primary,
+    borderRadius: 11,
+    justifyContent: 'center',
+    marginTop: 18,
+    minHeight: 50,
+  },
+  addButtonDisabled: { opacity: 0.45 },
+  addButtonText: { color: AuthColors.card, fontSize: 12, fontWeight: '800' },
+  modalBackdrop: {
+    backgroundColor: 'rgba(38, 37, 33, 0.38)',
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  modalCard: {
+    backgroundColor: AuthColors.card,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingBottom: 28,
+    paddingHorizontal: 20,
+    paddingTop: 17,
+  },
+  modalHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  modalTitle: { color: AuthColors.text, fontSize: 17, fontWeight: '800' },
+  label: { color: AuthColors.text, fontSize: 11, fontWeight: '700', marginBottom: 8, marginTop: 16 },
+  formInput: {
+    borderColor: AuthColors.border,
+    borderRadius: 10,
+    borderWidth: 1,
+    color: AuthColors.text,
+    fontSize: 13,
+    minHeight: 48,
+    paddingHorizontal: 12,
+  },
+  categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  errorBanner: { backgroundColor: '#FAEEEA', borderRadius: 9, marginTop: 12, padding: 10 },
+  errorText: { color: '#8E3226', fontSize: 10, lineHeight: 15 },
+  modalSubmit: {
     alignItems: 'center',
     backgroundColor: AuthColors.primary,
     borderRadius: 10,
-    flexDirection: 'row',
-    gap: 5,
     justifyContent: 'center',
-    marginTop: 20,
-    minHeight: 44,
-    paddingHorizontal: 16,
-  },
-  pressed: {
-    opacity: 0.8,
+    marginTop: 16,
+    minHeight: 48,
   },
 });

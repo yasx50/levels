@@ -27,6 +27,14 @@ export type SkillsService = {
   searchSkills: (query: string) => Promise<SkillSuggestion[]>;
 };
 
+// TODO: Prepare user-skill assignment operations in this service layer once
+// the authenticated user ID and backend envelopes are confirmed:
+// - getUserSkills(userId)
+// - assignSkill(userId, skillId, yearsExperience?)
+// - assignCustomSkill(userId, createdSkillId, yearsExperience?)
+// - removeUserSkill(userId, skillId)
+// - updateYearsExperience(userId, skillId, yearsExperience)
+
 // TODO: Implement an adapter with requestApi once backend routes, HTTP methods,
 // request/response envelopes, and evidence/people/statistics resource ownership are confirmed.
 export const skillsService: SkillsService = mockSkillsService;
