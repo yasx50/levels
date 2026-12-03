@@ -87,6 +87,7 @@ export function useAcceptConnectionRequest() {
     mutationFn: acceptConnectionRequest,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: connectionKeys.all });
+      await queryClient.invalidateQueries({ queryKey: ['discover'] });
     },
   });
 }
@@ -97,6 +98,7 @@ export function useRejectConnectionRequest() {
     mutationFn: rejectConnectionRequest,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: connectionKeys.all });
+      await queryClient.invalidateQueries({ queryKey: ['discover'] });
     },
   });
 }

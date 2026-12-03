@@ -38,6 +38,11 @@ export class ConnectionsController {
     return this.connectionsService.getSentRequests(request.authUser.id);
   }
 
+  @Get('requests/accepted')
+  getAcceptedRequests(@Req() request: AuthenticatedRequest) {
+    return this.connectionsService.getAcceptedRequests(request.authUser.id);
+  }
+
   @Patch(':id/accept')
   acceptRequest(
     @Param('id', ParseUUIDPipe) id: string,

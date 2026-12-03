@@ -27,6 +27,9 @@ let ConnectionsController = class ConnectionsController {
     getSentRequests(request) {
         return this.connectionsService.getSentRequests(request.authUser.id);
     }
+    getAcceptedRequests(request) {
+        return this.connectionsService.getAcceptedRequests(request.authUser.id);
+    }
     acceptRequest(id, request) {
         return this.connectionsService.acceptRequest(id, request.authUser.id);
     }
@@ -56,6 +59,13 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", void 0)
 ], ConnectionsController.prototype, "getSentRequests", null);
+__decorate([
+    Get('requests/accepted'),
+    __param(0, Req()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], ConnectionsController.prototype, "getAcceptedRequests", null);
 __decorate([
     Patch(':id/accept'),
     __param(0, Param('id', ParseUUIDPipe)),

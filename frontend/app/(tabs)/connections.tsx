@@ -1,7 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import {
+  Alert,
   ActivityIndicator,
+  Image,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,14 +12,24 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { AuthColors } from '@/constants/theme';
+import { useAuth } from '@/context/AuthContext';
+import {
+  useAcceptConnectionRequest,
+  useConnections,
+  useIncomingConnectionRequests,
+  useOutgoingConnectionRequests,
+  useRejectConnectionRequest,
+} from '@/hooks/useConnections';
 import {
   cloneMockConnections,
   initialMockConnections,
 } from '@/services/connections.mock';
 import type {
+  ConnectionProfile,
+  ConnectionRequestRecord,
   MockConnection,
   MockConnectionData,
   MockConnectionRequest,
@@ -24,25 +37,51 @@ import type {
 
 type MainTab = 'connections' | 'requests' | 'following';
 type RequestTab = 'incoming' | 'outgoing';
-type LoadState = 'loading' | 'ready' | 'error';
 
 export default function Connections() {
   const [data, setData] = useState<MockConnectionData>(() =>
     cloneMockConnections(initialMockConnections),
   );
+  const { user } = useAuth();
+  const accepted = useConnections();
+  const incoming = useIncomingConnectionRequests();
+  const outgoing = useOutgoingConnectionRequests();
+  const acceptMutation = useAcceptConnectionRequest();
+  const rejectMutation = useRejectConnectionRequest();
+  const [processingIds, setProcessingIds] = useState<Set<string>>(new Set());
+  const processingRef = useRef(new Set<string>());
   const [mainTab, setMainTab] = useState<MainTab>('connections');
   const [requestTab, setRequestTab] = useState<RequestTab>('incoming');
   const [recentOnly, setRecentOnly] = useState(false);
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [loadState, setLoadState] = useState<LoadState>('loading');
-
-  useEffect(() => {
-    const timer = setTimeout(() => setLoadState('ready'), 350);
-    return () => clearTimeout(timer);
-  }, []);
 
   const normalizedSearch = search.trim().toLowerCase();
+  const incomingPeople = useMemo(
+    () =>
+      (incoming.data ?? []).map((request) =>
+        toMockRequest(request, request.requester),
+      ),
+    [incoming.data],
+  );
+  const outgoingPeople = useMemo(
+    () =>
+      (outgoing.data ?? []).map((request) =>
+        toMockRequest(request, request.recipient),
+      ),
+    [outgoing.data],
+  );
+  const acceptedPeople = useMemo(
+    () =>
+      (accepted.data ?? []).map((connection) => {
+        const profile =
+          connection.requesterId === user?.id
+            ? connection.recipient
+            : connection.requester;
+        return toMockConnection(connection, profile);
+      }),
+    [accepted.data, user?.id],
+  );
   const following = useMemo(
     () => data.connections.concat(data.suggestions).filter((person, index, list) =>
       data.followingIds.includes(person.id) &&
@@ -52,15 +91,15 @@ export default function Connections() {
   );
   const visibleConnections = useMemo(() => {
     const people = recentOnly
-      ? data.connections.slice(0, 3)
-      : data.connections;
+      ? acceptedPeople.slice(0, 3)
+      : acceptedPeople;
     return people.filter((person) => matchesSearch(person, normalizedSearch));
-  }, [data.connections, normalizedSearch, recentOnly]);
+  }, [acceptedPeople, normalizedSearch, recentOnly]);
   const visibleRequests = useMemo(() => {
     const requests =
-      requestTab === 'incoming' ? data.incomingRequests : data.outgoingRequests;
+      requestTab === 'incoming' ? incomingPeople : outgoingPeople;
     return requests.filter((person) => matchesSearch(person, normalizedSearch));
-  }, [data.incomingRequests, data.outgoingRequests, normalizedSearch, requestTab]);
+  }, [incomingPeople, outgoingPeople, normalizedSearch, requestTab]);
   const visibleFollowing = useMemo(() => {
     const followedIds = new Set(following.map((person) => person.id));
     const people =
@@ -70,31 +109,61 @@ export default function Connections() {
     return people.filter((person) => matchesSearch(person, normalizedSearch));
   }, [data.suggestions, following, mainTab, normalizedSearch]);
 
-  function reloadMockData() {
-    setLoadState('loading');
-    setTimeout(() => {
-      try {
-        setData(cloneMockConnections(initialMockConnections));
-        setLoadState('ready');
-      } catch {
-        setLoadState('error');
-      }
-    }, 350);
+  async function acceptRequest(request: MockConnectionRequest) {
+    if (processingRef.current.has(request.id)) return;
+    processingRef.current.add(request.id);
+    setProcessingIds(new Set(processingRef.current));
+    try {
+      await acceptMutation.mutateAsync(request.id);
+      Alert.alert('Request accepted', 'This person is now in your connections.');
+    } catch (error) {
+      await Promise.all([incoming.refetch(), accepted.refetch()]);
+      Alert.alert(
+        'Could not accept request',
+        error instanceof Error ? error.message : 'Please try again.',
+      );
+    } finally {
+      processingRef.current.delete(request.id);
+      setProcessingIds(new Set(processingRef.current));
+    }
   }
 
-  function acceptRequest(request: MockConnectionRequest) {
-    setData((current) => ({
-      ...current,
-      incomingRequests: current.incomingRequests.filter((item) => item.id !== request.id),
-      connections: [{ ...request, connectedAt: 'Just now' }, ...current.connections],
-    }));
+  async function rejectRequest(requestId: string) {
+    if (processingRef.current.has(requestId)) return;
+    processingRef.current.add(requestId);
+    setProcessingIds(new Set(processingRef.current));
+    try {
+      await rejectMutation.mutateAsync(requestId);
+      Alert.alert('Request rejected', 'The request has been removed.');
+    } catch (error) {
+      await incoming.refetch();
+      Alert.alert(
+        'Could not reject request',
+        error instanceof Error ? error.message : 'Please try again.',
+      );
+    } finally {
+      processingRef.current.delete(requestId);
+      setProcessingIds(new Set(processingRef.current));
+    }
   }
 
-  function rejectRequest(requestId: string) {
-    setData((current) => ({
-      ...current,
-      incomingRequests: current.incomingRequests.filter((item) => item.id !== requestId),
-    }));
+  function confirmBlock(request: MockConnectionRequest) {
+    Alert.alert(
+      'Block user?',
+      'Blocking is separate from rejecting a connection request. This backend does not currently expose a block endpoint.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Block user',
+          style: 'destructive',
+          onPress: () =>
+            Alert.alert(
+              'Blocking unavailable',
+              'A block API endpoint is not available yet.',
+            ),
+        },
+      ],
+    );
   }
 
   function toggleFollowing(personId: string) {
@@ -106,13 +175,37 @@ export default function Connections() {
     }));
   }
 
-  const pendingCount = data.incomingRequests.length + data.outgoingRequests.length;
+  const pendingCount = incomingPeople.length + outgoingPeople.length;
+  const loadState =
+    incoming.isPending || outgoing.isPending || accepted.isPending
+      ? 'loading'
+      : incoming.isError || outgoing.isError || accepted.isError
+        ? 'error'
+        : 'ready';
+  const isRefetching =
+    incoming.isRefetching || outgoing.isRefetching || accepted.isRefetching;
+
+  async function reloadConnections() {
+    await Promise.all([
+      incoming.refetch(),
+      outgoing.refetch(),
+      accepted.refetch(),
+    ]);
+  }
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            colors={[AuthColors.primary]}
+            refreshing={isRefetching}
+            tintColor={AuthColors.primary}
+            onRefresh={() => void reloadConnections()}
+          />
+        }
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
@@ -129,7 +222,7 @@ export default function Connections() {
           <StatCard
             icon="people-outline"
             label="Connections"
-            value={data.connections.length}
+            value={acceptedPeople.length}
           />
           <StatCard icon="time-outline" label="Pending" value={pendingCount} />
           <StatCard
@@ -143,7 +236,7 @@ export default function Connections() {
           <MainTabButton
             active={mainTab === 'connections'}
             label="People"
-            count={data.connections.length}
+            count={acceptedPeople.length}
             onPress={() => setMainTab('connections')}
           />
           <MainTabButton
@@ -208,13 +301,13 @@ export default function Connections() {
           <View style={styles.requestTabs}>
             <RequestTabButton
               active={requestTab === 'incoming'}
-              count={data.incomingRequests.length}
+              count={incomingPeople.length}
               label="Received"
               onPress={() => setRequestTab('incoming')}
             />
             <RequestTabButton
               active={requestTab === 'outgoing'}
-              count={data.outgoingRequests.length}
+              count={outgoingPeople.length}
               label="Sent"
               onPress={() => setRequestTab('outgoing')}
             />
@@ -246,12 +339,12 @@ export default function Connections() {
             </View>
             <Text style={styles.stateTitle}>Connections couldn&apos;t be loaded</Text>
             <Text style={styles.stateDescription}>
-              The temporary screen data is unavailable. Try loading it again.
+              We couldn&apos;t refresh your connection data. Try again.
             </Text>
             <Pressable
               accessibilityRole="button"
               style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
-              onPress={reloadMockData}
+              onPress={() => void reloadConnections()}
             >
               <Text style={styles.primaryButtonText}>Try again</Text>
             </Pressable>
@@ -267,7 +360,7 @@ export default function Connections() {
                     key={person.id}
                     person={person}
                     expanded={expandedId === person.id}
-                    subtitle={`${person.role} · ${person.company}`}
+                    subtitle={person.role}
                     meta={`Connected ${person.connectedAt} · ${person.lastActive}`}
                     onPress={() =>
                       setExpandedId((current) => (current === person.id ? null : person.id))
@@ -293,7 +386,7 @@ export default function Connections() {
                     key={person.id}
                     person={person}
                     expanded={expandedId === person.id}
-                    subtitle={`${person.role} · ${person.company}`}
+                    subtitle={person.role}
                     meta={`${requestTab === 'incoming' ? 'Received' : 'Sent'} ${person.requestedAt} · ${person.mutualConnections} mutual`}
                     onPress={() =>
                       setExpandedId((current) => (current === person.id ? null : person.id))
@@ -305,12 +398,22 @@ export default function Connections() {
                           label="Accept"
                           icon="checkmark"
                           primary
+                          loading={processingIds.has(person.id)}
+                          disabled={processingIds.has(person.id)}
                           onPress={() => acceptRequest(person)}
                         />
                         <ActionButton
                           label="Decline"
                           icon="close"
+                          loading={processingIds.has(person.id)}
+                          disabled={processingIds.has(person.id)}
                           onPress={() => rejectRequest(person.id)}
+                        />
+                        <ActionButton
+                          label="Block"
+                          icon="ban-outline"
+                          disabled={processingIds.has(person.id)}
+                          onPress={() => confirmBlock(person)}
                         />
                       </View>
                     ) : (
@@ -350,7 +453,7 @@ export default function Connections() {
                       key={person.id}
                       person={person}
                       expanded={expandedId === person.id}
-                      subtitle={`${person.role} · ${person.company}`}
+                      subtitle={person.role}
                       meta={`${person.mutualConnections} mutual connections · ${person.lastActive}`}
                       onPress={() =>
                         setExpandedId((current) =>
@@ -395,15 +498,71 @@ export default function Connections() {
                   }
                 />
               ))}
-
-            <Text style={styles.localNotice}>
-              Temporary demo data · Changes stay on this screen and are not sent to a server.
-            </Text>
           </>
         )}
       </ScrollView>
     </SafeAreaView>
   );
+}
+
+function getInitials(name: string) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('');
+}
+
+function formatRequestDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'recently';
+  return date.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+function toMockRequest(
+  request: ConnectionRequestRecord,
+  profile: ConnectionProfile | undefined,
+): MockConnectionRequest {
+  const name = profile?.name?.trim() || 'Member';
+  return {
+    id: request.id,
+    name,
+    initials: getInitials(name) || 'M',
+    role: profile?.role || profile?.field || 'Skill Evolution Network member',
+    company: '',
+    bio: '',
+    connectedAt: '',
+    lastActive: '',
+    mutualConnections: 0,
+    color: '#F1E8DF',
+    avatarUrl: profile?.avatarUrl || profile?.image || undefined,
+    requestedAt: formatRequestDate(request.createdAt),
+  };
+}
+
+function toMockConnection(
+  connection: ConnectionRequestRecord,
+  profile: ConnectionProfile | undefined,
+): MockConnection {
+  const name = profile?.name?.trim() || 'Member';
+  return {
+    id: profile?.id || connection.recipientId,
+    name,
+    initials: getInitials(name) || 'M',
+    role: profile?.role || profile?.field || 'Skill Evolution Network member',
+    company: '',
+    bio: '',
+    connectedAt: formatRequestDate(connection.respondedAt ?? connection.createdAt),
+    lastActive: 'Recently active',
+    mutualConnections: 0,
+    color: '#F1E8DF',
+    avatarUrl: profile?.avatarUrl || profile?.image || undefined,
+  };
 }
 
 function matchesSearch(person: MockConnection, query: string) {
@@ -509,7 +668,14 @@ function PersonCard({
       >
         <View style={styles.personRow}>
           <View style={[styles.avatar, { backgroundColor: person.color }]}>
-            <Text style={styles.avatarText}>{person.initials}</Text>
+            {person.avatarUrl ? (
+              <Image
+                source={{ uri: person.avatarUrl }}
+                style={{ height: '100%', width: '100%' }}
+              />
+            ) : (
+              <Text style={styles.avatarText}>{person.initials}</Text>
+            )}
           </View>
           <View style={styles.personInfo}>
             <Text style={styles.personName}>{person.name}</Text>
@@ -545,27 +711,40 @@ function ActionButton({
   label,
   onPress,
   primary = false,
+  loading = false,
+  disabled = false,
 }: {
   icon: React.ComponentProps<typeof Ionicons>['name'];
   label: string;
   onPress: () => void;
   primary?: boolean;
+  loading?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ busy: loading, disabled }}
+      disabled={disabled}
       style={({ pressed }) => [
         styles.actionButton,
         primary && styles.actionButtonPrimary,
-        pressed && styles.pressed,
+        (pressed || disabled) && styles.pressed,
       ]}
       onPress={onPress}
     >
+      {loading ? (
+        <ActivityIndicator
+          color={primary ? AuthColors.card : AuthColors.secondary}
+          size="small"
+        />
+      ) : (
       <Ionicons
         color={primary ? AuthColors.card : AuthColors.secondary}
         name={icon}
         size={15}
       />
+      )}
       <Text style={[styles.actionText, primary && styles.actionTextPrimary]}>{label}</Text>
     </Pressable>
   );

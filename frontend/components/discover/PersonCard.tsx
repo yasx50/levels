@@ -7,7 +7,7 @@ import type { DiscoverPerson } from '@/types/discover';
 
 type Props = {
   person: DiscoverPerson;
-  connectionStatus: 'none' | 'loading' | 'sent' | 'received';
+  connectionStatus: 'none' | 'loading' | 'sent' | 'received' | 'accepted';
   connectionError?: string;
   onConnect: () => void;
   onPress: () => void;
@@ -23,15 +23,18 @@ export function PersonCard({
   const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
   const sent = connectionStatus === 'sent';
   const received = connectionStatus === 'received';
+  const accepted = connectionStatus === 'accepted';
   const loading = connectionStatus === 'loading';
-  const disabled = sent || received || loading;
+  const disabled = sent || received || accepted || loading;
   const buttonLabel = loading
     ? 'Sending...'
     : sent
       ? 'Request Sent'
       : received
         ? 'Request Received'
-        : 'Connect';
+        : accepted
+          ? 'Connected'
+          : 'Connect';
 
   return (
     <View style={styles.card}>
@@ -104,12 +107,12 @@ export function PersonCard({
         disabled={disabled}
         style={({ pressed }) => [
           styles.connectButton,
-          (sent || received) && styles.sentButton,
+          (sent || received || accepted) && styles.sentButton,
           (pressed || disabled) && styles.pressed,
         ]}
         onPress={onConnect}
       >
-        {sent || received ? (
+        {sent || received || accepted ? (
           <Ionicons
             color={AuthColors.primary}
             name="checkmark-circle-outline"
@@ -122,7 +125,12 @@ export function PersonCard({
             size={15}
           />
         )}
-        <Text style={[styles.connectText, (sent || received) && styles.sentText]}>
+        <Text
+          style={[
+            styles.connectText,
+            (sent || received || accepted) && styles.sentText,
+          ]}
+        >
           {buttonLabel}
         </Text>
       </Pressable>

@@ -54,6 +54,34 @@ export declare class ConnectionsController {
             respondedAt: Date | null;
         }[];
     }>;
+    getAcceptedRequests(request: AuthenticatedRequest): Promise<{
+        success: boolean;
+        message: string;
+        data: {
+            id: string;
+            createdAt: Date;
+            status: import("@prisma/client").$Enums.ConnectionStatus;
+            recipient: {
+                id: string;
+                name: string;
+                image: string | null;
+                field: string | null;
+                role: string | null;
+                avatarUrl: string | null;
+            };
+            requesterId: string;
+            recipientId: string;
+            respondedAt: Date | null;
+            requester: {
+                id: string;
+                name: string;
+                image: string | null;
+                field: string | null;
+                role: string | null;
+                avatarUrl: string | null;
+            };
+        }[];
+    }>;
     acceptRequest(id: string, request: AuthenticatedRequest): Promise<{
         success: boolean;
         message: string;

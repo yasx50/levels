@@ -77,6 +77,30 @@ let ConnectionsService = class ConnectionsService {
             data: requests,
         };
     }
+    async getAcceptedRequests(userId) {
+        const requests = await this.prisma.connection.findMany({
+            where: {
+                status: ConnectionStatus.ACCEPTED,
+                OR: [{ requesterId: userId }, { recipientId: userId }],
+            },
+            select: {
+                id: true,
+                requesterId: true,
+                recipientId: true,
+                status: true,
+                createdAt: true,
+                respondedAt: true,
+                requester: { select: profileSelect },
+                recipient: { select: profileSelect },
+            },
+            orderBy: { respondedAt: 'desc' },
+        });
+        return {
+            success: true,
+            message: 'Accepted connections retrieved successfully',
+            data: requests,
+        };
+    }
     async acceptRequest(connectionId, userId) {
         const connection = await this.prisma.$transaction(async (transaction) => {
             const request = await transaction.connection.findUnique({

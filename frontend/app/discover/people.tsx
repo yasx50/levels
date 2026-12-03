@@ -127,6 +127,7 @@ export default function DiscoverPeople() {
               people={people}
               receivedUserIds={discovery.data?.receivedUserIds ?? []}
               sentUserIds={discovery.data?.sentUserIds ?? []}
+              acceptedUserIds={discovery.data?.acceptedUserIds ?? []}
             />
             {people.length === 0 ? (
               <View style={styles.emptyPanel}>

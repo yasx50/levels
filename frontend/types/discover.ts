@@ -42,6 +42,7 @@ export type DiscoveryFeed = {
   people: DiscoverPerson[];
   sentUserIds: string[];
   receivedUserIds: string[];
+  acceptedUserIds: string[];
 };
 
 export type AvailableLevel = {

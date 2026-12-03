@@ -1,4 +1,5 @@
 import { requestApi } from '@/services/api';
+import { getAllConnections } from '@/services/connections';
 import {
   getUserLevel,
   getUserSkills,
@@ -101,10 +102,11 @@ function shuffle<T>(items: T[]) {
 export async function getDiscoveryFeed(
   currentUserId: string,
 ): Promise<DiscoveryFeed> {
-  const [users, sentRequests, receivedRequests] = await Promise.all([
+  const [users, sentRequests, receivedRequests, acceptedConnections] = await Promise.all([
     getAllUsers(),
     getSentConnectionRequests(),
     getReceivedConnectionRequests(),
+    getAllConnections(),
   ]);
   const otherUsers = shuffle(users.filter((user) => user.id !== currentUserId));
   const people = await Promise.all(
@@ -142,6 +144,11 @@ export async function getDiscoveryFeed(
     people,
     sentUserIds: sentRequests.map((request) => request.recipientId),
     receivedUserIds: receivedRequests.map((request) => request.requesterId),
+    acceptedUserIds: acceptedConnections.map((connection) =>
+      connection.requesterId === currentUserId
+        ? connection.recipientId
+        : connection.requesterId,
+    ),
   };
 }
 

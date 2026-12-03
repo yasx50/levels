@@ -1,69 +1,118 @@
-/**
- * Backend response and request contracts are pending.
- * These functions intentionally do not make requests until the API contract is provided.
- */
-export async function getAllConnections(): Promise<unknown> {
-  // TODO: Implement with the shared API client once the endpoint, method, and response contract are known.
-  throw new Error('Connections API integration is not implemented.');
+import { requestApi } from '@/services/api';
+import type {
+  ConnectionListResponse,
+  ConnectionMutationResponse,
+  ConnectionRequestRecord,
+} from '@/types/connections';
+
+export async function getAllConnections(): Promise<ConnectionRequestRecord[]> {
+  const response = await requestApi<ConnectionListResponse>(
+    '/api/connections/requests/accepted',
+  );
+  return response.data;
 }
 
-export async function getRecentConnections(): Promise<unknown> {
-  // TODO: Implement with the shared API client once the endpoint, method, and response contract are known.
-  throw new Error('Recent connections API integration is not implemented.');
+export async function getRecentConnections(): Promise<ConnectionRequestRecord[]> {
+  const connections = await getAllConnections();
+  return [...connections]
+    .sort((a, b) =>
+      (b.respondedAt ?? b.createdAt).localeCompare(a.respondedAt ?? a.createdAt),
+    )
+    .slice(0, 3);
 }
 
-export async function getConnectionStatistics(): Promise<unknown> {
-  // TODO: Implement with the shared API client once the endpoint, method, and response contract are known.
-  throw new Error('Connection statistics API integration is not implemented.');
+export async function getConnectionStatistics(): Promise<{
+  connections: number;
+  pending: number;
+}> {
+  const [connections, incoming, outgoing] = await Promise.all([
+    getAllConnections(),
+    getIncomingConnectionRequests(),
+    getOutgoingConnectionRequests(),
+  ]);
+  return {
+    connections: connections.length,
+    pending: incoming.length + outgoing.length,
+  };
 }
 
-export async function getIncomingConnectionRequests(): Promise<unknown> {
-  // TODO: Implement with the shared API client once the endpoint, method, and response contract are known.
-  throw new Error('Incoming connection requests API integration is not implemented.');
+export async function getIncomingConnectionRequests(): Promise<
+  ConnectionRequestRecord[]
+> {
+  const response = await requestApi<ConnectionListResponse>(
+    '/api/connections/requests/received',
+  );
+  return response.data;
 }
 
-export async function getOutgoingConnectionRequests(): Promise<unknown> {
-  // TODO: Implement with the shared API client once the endpoint, method, and response contract are known.
-  throw new Error('Outgoing connection requests API integration is not implemented.');
+export async function getOutgoingConnectionRequests(): Promise<
+  ConnectionRequestRecord[]
+> {
+  const response = await requestApi<ConnectionListResponse>(
+    '/api/connections/requests/sent',
+  );
+  return response.data;
 }
 
-export async function acceptConnectionRequest(requestId: string): Promise<unknown> {
-  // TODO: Implement with the shared API client once the endpoint, method, payload, and response contract are known.
-  void requestId;
-  throw new Error('Accept connection request API integration is not implemented.');
+export function acceptConnectionRequest(
+  requestId: string,
+): Promise<ConnectionMutationResponse> {
+  return requestApi<ConnectionMutationResponse>(
+    `/api/connections/${encodeURIComponent(requestId)}/accept`,
+    { method: 'PATCH' },
+  );
 }
 
-export async function rejectConnectionRequest(requestId: string): Promise<unknown> {
-  // TODO: Implement with the shared API client once the endpoint, method, payload, and response contract are known.
-  void requestId;
-  throw new Error('Reject connection request API integration is not implemented.');
+export function rejectConnectionRequest(
+  requestId: string,
+): Promise<ConnectionMutationResponse> {
+  return requestApi<ConnectionMutationResponse>(
+    `/api/connections/${encodeURIComponent(requestId)}/reject`,
+    { method: 'PATCH' },
+  );
 }
 
-export async function getFollowingUsers(): Promise<unknown> {
-  // TODO: Implement with the shared API client once the endpoint, method, and response contract are known.
-  throw new Error('Following users API integration is not implemented.');
+export function sendConnectionRequest(
+  userId: string,
+): Promise<ConnectionMutationResponse> {
+  return requestApi<ConnectionMutationResponse>(
+    `/api/connections/${encodeURIComponent(userId)}/request`,
+    { method: 'POST' },
+  );
 }
 
-export async function followUser(userId: string): Promise<unknown> {
-  // TODO: Implement with the shared API client once the endpoint, method, payload, and response contract are known.
-  void userId;
-  throw new Error('Follow user API integration is not implemented.');
+export function blockUser(_userId: string): Promise<never> {
+  return Promise.reject(
+    new Error(
+      'Blocking is not supported by the backend. No block API endpoint is available.',
+    ),
+  );
 }
 
-export async function unfollowUser(userId: string): Promise<unknown> {
-  // TODO: Implement with the shared API client once the endpoint, method, payload, and response contract are known.
-  void userId;
-  throw new Error('Unfollow user API integration is not implemented.');
+export async function getFollowingUsers(): Promise<never[]> {
+  return [];
 }
 
-export async function searchUsersAndConnections(query: string): Promise<unknown> {
-  // TODO: Implement with the shared API client once the endpoint, method, payload, and response contract are known.
-  void query;
-  throw new Error('User and connection search API integration is not implemented.');
+export function followUser(_userId: string): Promise<never> {
+  return Promise.reject(
+    new Error('Following users is not supported by the backend yet.'),
+  );
 }
 
-export async function getConnectionDetails(userId: string): Promise<unknown> {
-  // TODO: Implement with the shared API client once the endpoint, method, and response contract are known.
-  void userId;
-  throw new Error('Connection details API integration is not implemented.');
+export function unfollowUser(_userId: string): Promise<never> {
+  return Promise.reject(
+    new Error('Following users is not supported by the backend yet.'),
+  );
+}
+
+export function searchUsersAndConnections(
+  _query: string,
+): Promise<never[]> {
+  return Promise.resolve([]);
+}
+
+export function getConnectionDetails(
+  _userId: string,
+): Promise<never[]> {
+  return Promise.resolve([]);
 }

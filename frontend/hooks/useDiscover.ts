@@ -10,6 +10,7 @@ import {
   sendConnectionRequest,
 } from '@/services/discover';
 import type { DiscoveryFeed } from '@/types/discover';
+import { connectionKeys } from '@/hooks/useConnections';
 
 export const discoverKeys = {
   all: ['discover'] as const,
@@ -46,6 +47,11 @@ export function useSendConnectionRequest() {
               }
             : feed,
       );
+      void queryClient.invalidateQueries({ queryKey: connectionKeys.outgoingRequests() });
+    },
+    onError: async () => {
+      await queryClient.invalidateQueries({ queryKey: discoverKeys.people() });
+      await queryClient.invalidateQueries({ queryKey: connectionKeys.outgoingRequests() });
     },
   });
 }

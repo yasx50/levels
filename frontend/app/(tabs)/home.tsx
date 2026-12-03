@@ -90,6 +90,7 @@ export default function Home() {
             people={discovery.data.people}
             receivedUserIds={discovery.data.receivedUserIds}
             sentUserIds={discovery.data.sentUserIds}
+            acceptedUserIds={discovery.data.acceptedUserIds}
           />
         ) : null}
 

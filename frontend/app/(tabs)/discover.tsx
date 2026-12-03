@@ -185,6 +185,7 @@ export default function Discover() {
                     people={people}
                     receivedUserIds={discovery.data?.receivedUserIds ?? []}
                     sentUserIds={discovery.data?.sentUserIds ?? []}
+                    acceptedUserIds={discovery.data?.acceptedUserIds ?? []}
                   />
                 ) : (
                   <EmptyState
