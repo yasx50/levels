@@ -10,9 +10,10 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
-import { Body, Controller, Delete, Get, Param, Post, } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Req, UseGuards, } from '@nestjs/common';
 import { UserSkillsService } from './user-skills.service.js';
 import { AssignSkillDto } from './dto/assign-skill.dto.js';
+import { BetterAuthGuard } from '../auth/better-auth.guard.js';
 let UserSkillsController = class UserSkillsController {
     userSkillsService;
     constructor(userSkillsService) {
@@ -23,6 +24,9 @@ let UserSkillsController = class UserSkillsController {
     }
     findUserSkills(userId) {
         return this.userSkillsService.findUserSkills(userId);
+    }
+    findUserSkill(userId, skillId, request) {
+        return this.userSkillsService.findUserSkill(userId, skillId, request.authUser.id);
     }
     removeSkill(userId, skillId) {
         return this.userSkillsService.removeSkill(userId, skillId);
@@ -42,6 +46,16 @@ __decorate([
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", void 0)
 ], UserSkillsController.prototype, "findUserSkills", null);
+__decorate([
+    Get(':userId/:skillId'),
+    UseGuards(BetterAuthGuard),
+    __param(0, Param('userId')),
+    __param(1, Param('skillId')),
+    __param(2, Req()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String, Object]),
+    __metadata("design:returntype", void 0)
+], UserSkillsController.prototype, "findUserSkill", null);
 __decorate([
     Delete(':userId/:skillId'),
     __param(0, Param('userId')),

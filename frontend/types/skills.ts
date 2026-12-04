@@ -32,8 +32,8 @@ export type SkillRecognition = {
 export type SkillStatistics = {
   acknowledgements: number;
   evidenceItems: number;
-  experienceYears: number;
-  momentum30Days: number;
+  experienceYears: number | null;
+  momentum30Days?: number;
 };
 
 export type Skill = {
@@ -49,6 +49,7 @@ export type Skill = {
   evidence: SkillEvidence[];
   people: SkillRecognition[];
   statistics: SkillStatistics;
+  isOwnSkill?: boolean;
 };
 
 export type CreateSkillInput = {

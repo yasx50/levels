@@ -60,6 +60,96 @@ let UserSkillsService = class UserSkillsService {
             orderBy: { createdAt: 'desc' },
         });
     }
+    async findUserSkill(userId, skillId, viewerId) {
+        const [user, userSkill] = await Promise.all([
+            this.prisma.user.findUnique({
+                where: { id: userId },
+                select: {
+                    id: true,
+                    name: true,
+                    userType: true,
+                    avatarUrl: true,
+                    role: true,
+                    field: true,
+                    profileVisibility: true,
+                    levelNumber: true,
+                },
+            }),
+            this.prisma.userSkill.findUnique({
+                where: {
+                    userId_skillId: { userId, skillId },
+                },
+                include: { skill: true },
+            }),
+        ]);
+        if (!user)
+            throw new NotFoundException('User not found');
+        if (!userSkill) {
+            throw new NotFoundException('This skill is not assigned to the user');
+        }
+        const canViewPrivate = userId === viewerId;
+        const evidence = await this.prisma.evidence.findMany({
+            where: {
+                userId,
+                userSkillId: userSkill.id,
+                ...(canViewPrivate ? {} : { visibility: 'PUBLIC' }),
+            },
+            include: {
+                userSkill: { include: { skill: true } },
+            },
+            orderBy: { createdAt: 'desc' },
+        });
+        const acknowledgements = await this.prisma.acknowledgement.findMany({
+            where: { toUserId: userId, skillId },
+            include: {
+                fromUser: {
+                    select: {
+                        id: true,
+                        name: true,
+                        avatarUrl: true,
+                        role: true,
+                        field: true,
+                        levelNumber: true,
+                    },
+                },
+                skill: true,
+            },
+            orderBy: { createdAt: 'desc' },
+        });
+        return {
+            user,
+            userSkill,
+            evidence: evidence.map((item) => ({
+                id: item.id,
+                title: item.title,
+                description: item.description,
+                type: item.type,
+                organization: item.organization,
+                url: item.url,
+                fileUrl: item.fileUrl,
+                startDate: item.startDate,
+                endDate: item.endDate,
+                visibility: item.visibility,
+                verificationStatus: item.verificationStatus,
+                dateAdded: item.createdAt,
+            })),
+            acknowledgements: acknowledgements.map((item) => ({
+                id: item.id,
+                reason: item.reason,
+                weight: Number(item.weight),
+                dateAdded: item.createdAt,
+                fromUser: item.fromUser,
+            })),
+            stats: {
+                acknowledgements: userSkill.acknowledgementCount,
+                evidenceItems: evidence.length,
+                experienceYears: userSkill.yearsExperience
+                    ? Number(userSkill.yearsExperience)
+                    : null,
+            },
+            isOwnSkill: userId === viewerId,
+        };
+    }
     async removeSkill(userId, skillId) {
         const assignment = await this.prisma.userSkill.findUnique({
             where: {

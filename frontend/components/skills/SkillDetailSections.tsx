@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AuthColors } from '@/constants/theme';
@@ -53,8 +54,14 @@ export function SkillOverviewSection({
         <View style={styles.statsGrid}>
           <Stat value={stats.acknowledgements} label="Acknowledgements" />
           <Stat value={stats.evidenceItems} label="Evidence items" />
-          <Stat value={`${stats.experienceYears} yr`} label="Experience" />
-          <Stat value={stats.momentum30Days} label="Mentioned · 30 days" />
+          <Stat
+            value={
+              stats.experienceYears === null
+                ? '—'
+                : `${stats.experienceYears} yr`
+            }
+            label="Experience"
+          />
         </View>
       </View>
 
@@ -131,7 +138,15 @@ export function SkillPeopleSection({ people }: PeopleSectionProps) {
   return (
     <View>
       {people.map((person) => (
-        <View key={person.id} style={styles.personCard}>
+        <Pressable
+          key={person.id}
+          accessibilityRole="button"
+          style={styles.personCard}
+          onPress={() => router.push({
+            pathname: '/users/[userId]',
+            params: { userId: person.id },
+          })}
+        >
           <View style={styles.avatar}>
             {person.avatarUrl ? (
               <Image source={{ uri: person.avatarUrl }} style={styles.avatarImage} />
@@ -152,8 +167,9 @@ export function SkillPeopleSection({ people }: PeopleSectionProps) {
               </Text>
             ) : null}
             <Text style={styles.evidenceDescription}>{person.detail}</Text>
+            <Ionicons color={AuthColors.muted} name="chevron-forward" size={16} />
           </View>
-        </View>
+        </Pressable>
       ))}
     </View>
   );

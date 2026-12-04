@@ -19,40 +19,33 @@ import {
 } from '@/components/skills/SkillDetailSections';
 import { AuthColors } from '@/constants/theme';
 import {
-  useSkill,
-  useSkillEvidence,
-  useSkillPeople,
-  useSkillStatistics,
+  useUserSkillDetail,
 } from '@/hooks/useSkills';
+import { useAuth } from '@/context/AuthContext';
 
 const TABS = ['Overview', 'Evidence', 'People'] as const;
 type DetailTab = (typeof TABS)[number];
 
 export default function SkillDetail() {
-  const { skillId: param } = useLocalSearchParams<{ skillId: string | string[] }>();
+  const { user } = useAuth();
+  const { skillId: param, userId: userParam } = useLocalSearchParams<{
+    skillId: string | string[];
+    userId?: string | string[];
+  }>();
   const skillId = Array.isArray(param) ? param[0] : param ?? '';
+  const routeUserId = Array.isArray(userParam) ? userParam[0] : userParam;
+  const userId = routeUserId || user?.id || '';
   const [activeTab, setActiveTab] = useState<DetailTab>('Overview');
 
-  const skillQuery = useSkill(skillId);
-  const evidenceQuery = useSkillEvidence(skillId);
-  const peopleQuery = useSkillPeople(skillId);
-  const statisticsQuery = useSkillStatistics(skillId);
+  const skillQuery = useUserSkillDetail(userId, skillId);
   const skill = skillQuery.data;
-  const evidence = evidenceQuery.data ?? [];
-  const people = peopleQuery.data ?? [];
-  const progress = Math.max(0, Math.min(100, skill?.progress ?? 0));
-  const isRefreshing =
-    skillQuery.isRefetching ||
-    evidenceQuery.isRefetching ||
-    peopleQuery.isRefetching ||
-    statisticsQuery.isRefetching;
+  const evidence = skill?.evidence ?? [];
+  const people = skill?.people ?? [];
+  const isRefreshing = skillQuery.isRefetching;
 
   const refresh = () => {
     void Promise.all([
       skillQuery.refetch(),
-      evidenceQuery.refetch(),
-      peopleQuery.refetch(),
-      statisticsQuery.refetch(),
     ]);
   };
 
@@ -135,9 +128,6 @@ export default function SkillDetail() {
                 <Text style={styles.skillName}>{skill.name}</Text>
                 <Text style={styles.category}>{skill.category}</Text>
               </View>
-              <View style={styles.proficiencyBadge}>
-                <Text style={styles.proficiencyText}>{skill.proficiency}</Text>
-              </View>
               <Text style={styles.tagline}>{skill.description}</Text>
 
               <View style={styles.metaRow}>
@@ -158,18 +148,9 @@ export default function SkillDetail() {
                 </View>
               </View>
 
-              <View style={styles.progressLabelRow}>
-                <Text style={styles.progressLabel}>Skill progress</Text>
-                <Text style={styles.progressValue}>{progress}%</Text>
-              </View>
-              <View
-                accessibilityLabel={`Skill progress ${progress}%`}
-                accessibilityRole="progressbar"
-                accessibilityValue={{ max: 100, min: 0, now: progress }}
-                style={styles.progressTrack}
-              >
-                <View style={[styles.progressFill, { width: `${progress}%` }]} />
-              </View>
+              <Text style={styles.neutralProgress}>
+                Skill strength is not calculated by the backend.
+              </Text>
             </View>
 
             <View style={styles.tabs}>
@@ -194,31 +175,30 @@ export default function SkillDetail() {
             </View>
 
             {activeTab === 'Overview' &&
-              (evidenceQuery.isPending || statisticsQuery.isPending ? (
+              (skillQuery.isPending ? (
                 <SectionLoading />
-              ) : evidenceQuery.error || statisticsQuery.error ? (
+              ) : skillQuery.error ? (
                 <SectionError onRetry={refresh} />
               ) : (
                 <SkillOverviewSection
                   evidence={evidence}
                   skill={skill}
-                  statistics={statisticsQuery.data ?? undefined}
                   onEvidencePress={openEvidence}
                 />
               ))}
             {activeTab === 'Evidence' &&
-              (evidenceQuery.isPending ? (
+              (skillQuery.isPending ? (
                 <SectionLoading />
-              ) : evidenceQuery.error ? (
-                <SectionError onRetry={() => void evidenceQuery.refetch()} />
+              ) : skillQuery.error ? (
+                <SectionError onRetry={() => void skillQuery.refetch()} />
               ) : (
                 <SkillEvidenceSection evidence={evidence} onEvidencePress={openEvidence} />
               ))}
             {activeTab === 'People' &&
-              (peopleQuery.isPending ? (
+              (skillQuery.isPending ? (
                 <SectionLoading />
-              ) : peopleQuery.error ? (
-                <SectionError onRetry={() => void peopleQuery.refetch()} />
+              ) : skillQuery.error ? (
+                <SectionError onRetry={() => void skillQuery.refetch()} />
               ) : (
                 <SkillPeopleSection people={people} />
               ))}
@@ -417,6 +397,11 @@ const styles = StyleSheet.create({
     backgroundColor: AuthColors.primary,
     borderRadius: 4,
     height: '100%',
+  },
+  neutralProgress: {
+    color: AuthColors.secondary,
+    fontSize: 10,
+    marginTop: 14,
   },
   tabs: {
     borderBottomColor: AuthColors.border,

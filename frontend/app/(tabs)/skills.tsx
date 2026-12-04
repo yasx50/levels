@@ -20,8 +20,7 @@ import { DashboardHeader } from '@/components/home/DashboardHeader';
 import { AuthColors } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { profileKeys } from '@/hooks/useProfile';
-import { skillKeys, useSkills } from '@/hooks/useSkills';
-import { mockSkillLibrary } from '@/services/skills.mock';
+import { skillKeys, useSkills, useUserSkills } from '@/hooks/useSkills';
 import {
   SKILL_CATEGORIES,
   type Skill,
@@ -43,11 +42,58 @@ const EXPERIENCE_OPTIONS = [
 export default function Skills() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const { data: profileSkills = [], error, isPending, isRefetching, refetch } =
-    useSkills();
-  const [library, setLibrary] = useState<SkillLibraryItem[]>([
-    ...mockSkillLibrary.map((skill) => ({ ...skill })),
-  ]);
+  const globalSkills = useSkills();
+  const profileSkillsQuery = useUserSkills(user?.id ?? '');
+  const profileSkills = useMemo<Skill[]>(() =>
+    (profileSkillsQuery.data ?? []).map((item) => ({
+      id: item.skillId,
+      name: item.skill.name,
+      category: SKILL_CATEGORIES.find((category) =>
+        category.toLowerCase() === (item.skill.category ?? '').toLowerCase(),
+      ) ?? 'Other',
+      experienceYears: item.yearsExperience === null
+        ? 0
+        : Math.floor(Number(item.yearsExperience)),
+      experienceMonths: item.yearsExperience === null
+        ? 0
+        : Math.round((Number(item.yearsExperience) - Math.floor(Number(item.yearsExperience))) * 12),
+      proficiency: 'Intermediate',
+      acknowledgements: item.acknowledgementCount,
+      progress: 0,
+      description: '',
+      evidence: [],
+      people: [],
+      statistics: {
+        acknowledgements: item.acknowledgementCount,
+        evidenceItems: item.evidenceCount,
+        experienceYears: item.yearsExperience === null
+          ? null
+          : Number(item.yearsExperience),
+      },
+    })),
+  [profileSkillsQuery.data]);
+  const [customLibrary, setCustomLibrary] = useState<SkillLibraryItem[]>([]);
+  const library = useMemo<SkillLibraryItem[]>(
+    () => [
+      ...customLibrary,
+      ...(globalSkills.data ?? []).map((skill) => ({
+        id: skill.id,
+        name: skill.name,
+        category: skill.category,
+      })),
+    ],
+    [customLibrary, globalSkills.data],
+  );
+  const error = profileSkillsQuery.error ?? globalSkills.error;
+  const isPending = profileSkillsQuery.isPending || globalSkills.isPending;
+  const isRefetching =
+    profileSkillsQuery.isRefetching || globalSkills.isRefetching;
+  const refetch = () => {
+    void Promise.all([
+      profileSkillsQuery.refetch(),
+      globalSkills.refetch(),
+    ]);
+  };
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<SkillCategory | 'All'>('All');
   const [selected, setSelected] = useState<SelectedSkill[]>([]);
@@ -189,7 +235,7 @@ export default function Skills() {
       category: customCategory,
       associatedUsers: 0,
     };
-    setLibrary((current) => [created, ...current]);
+    setCustomLibrary((current) => [created, ...current]);
     setSelected((current) => [
       ...current.filter((item) => item.id !== created.id),
       {

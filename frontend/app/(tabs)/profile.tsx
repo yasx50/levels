@@ -28,6 +28,7 @@ import {
   useProfileLevel,
   useProfileOverview,
 } from '@/hooks/useProfile';
+import { useUserSkills } from '@/hooks/useSkills';
 import type { UserProfile } from '@/types/profile';
 
 export default function Profile() {
@@ -36,6 +37,7 @@ export default function Profile() {
   const { data: overview, error: overviewError, isPending: overviewPending } =
     useProfileOverview(profile?.id ?? '');
   const { data: level, error: levelError } = useProfileLevel(profile?.id ?? '');
+  const userSkills = useUserSkills(profile?.id ?? '');
   const profileWithLevel = profile
     ? {
         ...profile,
@@ -127,6 +129,38 @@ export default function Profile() {
               }}
             />
             <ProfileBioCard profile={profile} />
+            {userSkills.data?.length ? (
+              <View style={styles.skillsCard}>
+                <Text style={styles.skillsTitle}>Skills</Text>
+                {userSkills.data.map((item) => (
+                  <Pressable
+                    key={item.id}
+                    accessibilityRole="button"
+                    style={styles.skillRow}
+                    onPress={() => router.push({
+                      pathname: '/skills/[skillId]',
+                      params: { skillId: item.skillId, userId: profile.id },
+                    })}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.skillName}>{item.skill.name}</Text>
+                      {item.yearsExperience !== null ? (
+                        <Text style={styles.skillMeta}>
+                          {Number(item.yearsExperience)} years experience
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Ionicons color={AuthColors.primary} name="chevron-forward" size={16} />
+                  </Pressable>
+                ))}
+              </View>
+            ) : userSkills.isPending ? (
+              <Text style={styles.auxiliaryState}>Loading your skills...</Text>
+            ) : (
+              <View style={styles.emptySkills}>
+                <Text style={styles.stateText}>No skills assigned yet.</Text>
+              </View>
+            )}
             <ProfileOverviewHeading />
             {overview ? <ProfileOverviewCard overview={overview} /> : null}
             {overviewPending ? (
@@ -246,5 +280,44 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.75,
+  },
+  skillsCard: {
+    backgroundColor: AuthColors.card,
+    borderColor: AuthColors.border,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginTop: 12,
+    padding: 15,
+  },
+  skillsTitle: {
+    color: AuthColors.text,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  skillRow: {
+    alignItems: 'center',
+    borderBottomColor: AuthColors.border,
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    paddingVertical: 10,
+  },
+  skillName: {
+    color: AuthColors.text,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  skillMeta: {
+    color: AuthColors.secondary,
+    fontSize: 10,
+    marginTop: 3,
+  },
+  emptySkills: {
+    alignItems: 'center',
+    backgroundColor: AuthColors.card,
+    borderColor: AuthColors.border,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginTop: 12,
+    padding: 16,
   },
 });

@@ -138,13 +138,22 @@ export default function UserProfile() {
             {profile.skills.length ? (
               <Section title="Skills" icon="ribbon-outline" accent={theme.accent}>
                 {profile.skills.map((item) => (
-                  <View key={item.id} style={[styles.skillRow, { borderColor: theme.accentSoft }]}>
+                  <Pressable
+                    key={item.id}
+                    accessibilityRole="button"
+                    style={[styles.skillRow, { borderColor: theme.accentSoft }]}
+                    onPress={() => router.push({
+                      pathname: '/skills/[skillId]',
+                      params: { skillId: item.skill.id, userId: profile.id },
+                    })}
+                  >
                     <View style={{ flex: 1 }}>
                       <Text style={styles.itemTitle}>{item.skill.name}</Text>
                       {item.yearsExperience !== null ? <Text style={styles.itemMeta}>{item.yearsExperience} years experience</Text> : null}
                     </View>
                     <Text style={[styles.count, { color: theme.accent }]}>{item.acknowledgementCount} ack.</Text>
-                  </View>
+                    <Ionicons color={theme.accent} name="chevron-forward" size={15} />
+                  </Pressable>
                 ))}
               </Section>
             ) : null}

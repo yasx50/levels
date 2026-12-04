@@ -14,8 +14,31 @@ export const skillKeys = {
   evidence: (skillId: string) => [...skillKeys.all, 'evidence', skillId] as const,
   people: (skillId: string) => [...skillKeys.all, 'people', skillId] as const,
   statistics: (skillId: string) => [...skillKeys.all, 'statistics', skillId] as const,
+  user: (userId: string, skillId: string) =>
+    [...skillKeys.all, 'user', userId, skillId] as const,
+  userList: (userId: string) =>
+    [...skillKeys.all, 'user-list', userId] as const,
   suggestions: (query: string) => [...skillKeys.all, 'suggestions', query] as const,
 };
+
+export function useUserSkills(userId: string) {
+  return useQuery({
+    queryKey: skillKeys.userList(userId),
+    queryFn: async () => {
+      const { getUserSkills } = await import('@/services/users');
+      return getUserSkills(userId);
+    },
+    enabled: Boolean(userId),
+  });
+}
+
+export function useUserSkillDetail(userId: string, skillId: string) {
+  return useQuery({
+    queryKey: skillKeys.user(userId, skillId),
+    queryFn: () => skillsService.getUserSkill(userId, skillId),
+    enabled: Boolean(userId) && Boolean(skillId),
+  });
+}
 
 export function useSkills() {
   return useQuery({
