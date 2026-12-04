@@ -20,9 +20,9 @@ export declare class ConnectionsController {
         data: {
             id: string;
             createdAt: Date;
-            status: import("@prisma/client").$Enums.ConnectionStatus;
             requesterId: string;
             recipientId: string;
+            status: import("@prisma/client").$Enums.ConnectionStatus;
             respondedAt: Date | null;
             requester: {
                 id: string;
@@ -40,7 +40,10 @@ export declare class ConnectionsController {
         data: {
             id: string;
             createdAt: Date;
+            requesterId: string;
+            recipientId: string;
             status: import("@prisma/client").$Enums.ConnectionStatus;
+            respondedAt: Date | null;
             recipient: {
                 id: string;
                 name: string;
@@ -49,9 +52,6 @@ export declare class ConnectionsController {
                 role: string | null;
                 avatarUrl: string | null;
             };
-            requesterId: string;
-            recipientId: string;
-            respondedAt: Date | null;
         }[];
     }>;
     getAcceptedRequests(request: AuthenticatedRequest): Promise<{
@@ -60,8 +60,11 @@ export declare class ConnectionsController {
         data: {
             id: string;
             createdAt: Date;
+            requesterId: string;
+            recipientId: string;
             status: import("@prisma/client").$Enums.ConnectionStatus;
-            recipient: {
+            respondedAt: Date | null;
+            requester: {
                 id: string;
                 name: string;
                 image: string | null;
@@ -69,10 +72,7 @@ export declare class ConnectionsController {
                 role: string | null;
                 avatarUrl: string | null;
             };
-            requesterId: string;
-            recipientId: string;
-            respondedAt: Date | null;
-            requester: {
+            recipient: {
                 id: string;
                 name: string;
                 image: string | null;
@@ -88,9 +88,9 @@ export declare class ConnectionsController {
         data: {
             id: string;
             createdAt: Date;
-            status: import("@prisma/client").$Enums.ConnectionStatus;
             requesterId: string;
             recipientId: string;
+            status: import("@prisma/client").$Enums.ConnectionStatus;
             respondedAt: Date | null;
         };
     }>;
@@ -100,9 +100,9 @@ export declare class ConnectionsController {
         data: {
             id: string;
             createdAt: Date;
-            status: import("@prisma/client").$Enums.ConnectionStatus;
             requesterId: string;
             recipientId: string;
+            status: import("@prisma/client").$Enums.ConnectionStatus;
             respondedAt: Date | null;
         };
     }>;

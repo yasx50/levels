@@ -19,13 +19,13 @@ export declare class AcknowledgementsController {
                 userId: string;
                 type: import("@prisma/client").$Enums.EvidenceType;
                 description: string | null;
+                visibility: import("@prisma/client").$Enums.Visibility;
                 userSkillId: string | null;
                 title: string;
                 fileUrl: string | null;
                 organization: string | null;
                 startDate: Date | null;
                 endDate: Date | null;
-                visibility: import("@prisma/client").$Enums.Visibility;
                 verificationStatus: import("@prisma/client").$Enums.VerificationStatus;
             } | null;
         } & {
@@ -68,13 +68,13 @@ export declare class AcknowledgementsController {
             userId: string;
             type: import("@prisma/client").$Enums.EvidenceType;
             description: string | null;
+            visibility: import("@prisma/client").$Enums.Visibility;
             userSkillId: string | null;
             title: string;
             fileUrl: string | null;
             organization: string | null;
             startDate: Date | null;
             endDate: Date | null;
-            visibility: import("@prisma/client").$Enums.Visibility;
             verificationStatus: import("@prisma/client").$Enums.VerificationStatus;
         } | null;
     } & {
@@ -101,13 +101,13 @@ export declare class AcknowledgementsController {
             userId: string;
             type: import("@prisma/client").$Enums.EvidenceType;
             description: string | null;
+            visibility: import("@prisma/client").$Enums.Visibility;
             userSkillId: string | null;
             title: string;
             fileUrl: string | null;
             organization: string | null;
             startDate: Date | null;
             endDate: Date | null;
-            visibility: import("@prisma/client").$Enums.Visibility;
             verificationStatus: import("@prisma/client").$Enums.VerificationStatus;
         } | null;
     } & {

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useAuth } from '@/context/AuthContext';
 import { profileService } from '@/services/profile';
-import { getUserLevel } from '@/services/users';
+import { getPublicUserProfile, getUserLevel } from '@/services/users';
 import type { UpdateProfileFormData } from '@/types/profile';
 
 export const profileKeys = {
@@ -36,6 +36,14 @@ export function useProfileLevel(userId: string) {
   return useQuery({
     queryKey: profileKeys.level(userId),
     queryFn: () => getUserLevel(userId),
+    enabled: Boolean(userId),
+  });
+}
+
+export function usePublicProfile(userId: string) {
+  return useQuery({
+    queryKey: profileKeys.detail(userId),
+    queryFn: () => getPublicUserProfile(userId),
     enabled: Boolean(userId),
   });
 }

@@ -10,12 +10,13 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
-import { Body, Controller, Get, Param, Post, Put, UploadedFile, UseInterceptors, } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, ParseUUIDPipe, Req, UploadedFile, UseGuards, UseInterceptors, } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { UsersService } from './users.service.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { MAX_AVATAR_SIZE } from '../../utils/cloudinary/cloudinary.utility.js';
+import { BetterAuthGuard } from '../auth/better-auth.guard.js';
 let UsersController = class UsersController {
     usersService;
     constructor(usersService) {
@@ -26,6 +27,9 @@ let UsersController = class UsersController {
     }
     findAll() {
         return this.usersService.findAll();
+    }
+    findPublicProfile(id, request) {
+        return this.usersService.findPublicProfile(id, request.authUser.id);
     }
     update(id, updateUserDto, image) {
         return this.usersService.update(id, updateUserDto, image);
@@ -46,6 +50,15 @@ __decorate([
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", void 0)
 ], UsersController.prototype, "findAll", null);
+__decorate([
+    Get(':id'),
+    UseGuards(BetterAuthGuard),
+    __param(0, Param('id', ParseUUIDPipe)),
+    __param(1, Req()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", void 0)
+], UsersController.prototype, "findPublicProfile", null);
 __decorate([
     Put(':id'),
     UseInterceptors(FileInterceptor('image', { limits: { fileSize: MAX_AVATAR_SIZE } })),

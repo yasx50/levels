@@ -112,6 +112,7 @@ export async function getDiscoveryFeed(
   const people = await Promise.all(
     otherUsers.map(async (user): Promise<DiscoverPerson> => {
       const userSkills = await getUserSkills(user.id);
+      const userLevel = await getUserLevel(user.id);
       const skillDetails = userSkills.flatMap((userSkill) =>
         userSkill.skill
           ? [
@@ -132,10 +133,11 @@ export async function getDiscoveryFeed(
         name,
         initials: getInitials(name) || 'M',
         designation: getDisplayType(user.userType),
-        description: 'Bio not provided.',
+        description: user.bio?.trim() || 'Bio not provided.',
         skills: skillDetails.map((skill) => skill.name),
         skillDetails,
         avatarUrl: user.avatarUrl || undefined,
+        level: userLevel.levelNumber,
       };
     }),
   );

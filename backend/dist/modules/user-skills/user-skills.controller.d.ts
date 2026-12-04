@@ -14,11 +14,11 @@ export declare class UserSkillsController {
         id: string;
         createdAt: Date;
         userId: string;
-        skillId: string;
-        yearsExperience: import("@prisma/client/runtime/library").Decimal | null;
         status: import("@prisma/client").$Enums.UserSkillStatus;
+        skillId: string;
         acknowledgementCount: number;
         evidenceCount: number;
+        yearsExperience: import("@prisma/client/runtime/library").Decimal | null;
     }>;
     findUserSkills(userId: string): import("@prisma/client").Prisma.PrismaPromise<({
         skill: {
@@ -31,20 +31,20 @@ export declare class UserSkillsController {
         id: string;
         createdAt: Date;
         userId: string;
-        skillId: string;
-        yearsExperience: import("@prisma/client/runtime/library").Decimal | null;
         status: import("@prisma/client").$Enums.UserSkillStatus;
+        skillId: string;
         acknowledgementCount: number;
         evidenceCount: number;
+        yearsExperience: import("@prisma/client/runtime/library").Decimal | null;
     })[]>;
     removeSkill(userId: string, skillId: string): Promise<{
         id: string;
         createdAt: Date;
         userId: string;
-        skillId: string;
-        yearsExperience: import("@prisma/client/runtime/library").Decimal | null;
         status: import("@prisma/client").$Enums.UserSkillStatus;
+        skillId: string;
         acknowledgementCount: number;
         evidenceCount: number;
+        yearsExperience: import("@prisma/client/runtime/library").Decimal | null;
     }>;
 }

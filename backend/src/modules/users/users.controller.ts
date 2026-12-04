@@ -5,7 +5,10 @@ import {
   Param,
   Post,
   Put,
+  ParseUUIDPipe,
+  Req,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -14,6 +17,8 @@ import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import type { AvatarFile } from '../../utils/cloudinary/cloudinary.utility.js';
 import { MAX_AVATAR_SIZE } from '../../utils/cloudinary/cloudinary.utility.js';
+import { BetterAuthGuard } from '../auth/better-auth.guard.js';
+import type { AuthenticatedRequest } from '../auth/better-auth.guard.js';
 
 @Controller('users')
 export class UsersController {
@@ -33,6 +38,15 @@ export class UsersController {
   @Get()
   findAll() {
     return this.usersService.findAll();
+  }
+
+  @Get(':id')
+  @UseGuards(BetterAuthGuard)
+  findPublicProfile(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.usersService.findPublicProfile(id, request.authUser.id);
   }
 
   @Put(':id')

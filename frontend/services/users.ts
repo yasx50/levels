@@ -18,11 +18,85 @@ export type CreateUserInput = {
 export type UserRecord = {
   id: string;
   name: string;
-  email: string | null;
-  phone: string | null;
+  email?: string | null;
+  phone?: string | null;
   userType: string;
   avatarUrl: string | null;
+  bio?: string | null;
+  field?: string | null;
+  role?: string | null;
+  location?: string | null;
+  locationVisible?: boolean;
+  profileVisibility?: 'PUBLIC' | 'PRIVATE' | 'CONNECTIONS_ONLY';
+  levelNumber?: number;
   createdAt: string;
+};
+
+export type PublicUserProfile = {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+  designation: string;
+  field: string | null;
+  bio: string | null;
+  location: string | null;
+  availability: string | null;
+  profileVisibility: 'PUBLIC' | 'PRIVATE' | 'CONNECTIONS_ONLY';
+  level: {
+    number: number;
+    name: string;
+    description: string | null;
+    score: number;
+    scoreThreshold: number;
+    themeConfig: unknown;
+  };
+  levelHistory: Array<{
+    levelNumber: number;
+    levelName: string;
+    scoreAtTime: number;
+    achievedAt: string;
+  }>;
+  skills: Array<{
+    id: string;
+    status: string;
+    acknowledgementCount: number;
+    evidenceCount: number;
+    yearsExperience: number | null;
+    skill: { id: string; name: string; category: string | null };
+  }>;
+  evidence: Array<{
+    id: string;
+    type: string;
+    title: string;
+    description: string | null;
+    url: string | null;
+    fileUrl: string | null;
+    organization: string | null;
+    startDate: string | null;
+    endDate: string | null;
+    verificationStatus: string;
+    createdAt: string;
+    skill: { id: string; name: string; category: string | null } | null;
+  }>;
+  acknowledgements: Array<{
+    id: string;
+    reason: string | null;
+    weight: number;
+    createdAt: string;
+    fromUser: { id: string; name: string; avatarUrl: string | null };
+    skill: { id: string; name: string; category: string | null };
+  }>;
+  stats: {
+    skills: number;
+    acknowledgements: number;
+    evidence: number;
+    projects: number;
+    level: number;
+  };
+  connection: {
+    status: 'none' | 'sent' | 'received' | 'accepted' | 'blocked';
+    id: string | null;
+  };
 };
 
 export type CreatedUser = UserRecord;
@@ -144,6 +218,14 @@ export async function createUser(input: CreateUserInput): Promise<CreatedUser> {
 
 export function getUsers(): Promise<UserRecord[]> {
   return requestApi<UserRecord[]>('/api/users');
+}
+
+export function getPublicUserProfile(
+  userId: string,
+): Promise<PublicUserProfile> {
+  return requestApi<PublicUserProfile>(
+    `/api/users/${encodeURIComponent(userId)}`,
+  );
 }
 
 export function getUserSkills(userId: string): Promise<UserSkillRecord[]> {
