@@ -39,7 +39,7 @@ function mapUserToProfile(user: UserRecord): UserProfile {
     specialization: '',
     location: '',
     experienceLevel: '',
-    bio: '',
+    bio: user.bio ?? '',
     interests: '',
   };
 }
@@ -68,6 +68,7 @@ export const profileService: ProfileService = {
   getProfileById,
 
   async updateUserProfile(userId, input) {
+    // API integration placeholder: UpdateUserDto does not accept or return bio.
     const user = await updateUser(userId, {
       name: input.name.trim(),
       ...(input.email.trim() ? { email: input.email.trim() } : {}),

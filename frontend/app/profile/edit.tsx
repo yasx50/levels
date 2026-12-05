@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { router, usePreventRemove } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -25,6 +25,12 @@ import type {
   UpdateProfileFormData,
   UserProfile,
 } from '@/types/profile';
+
+const BIO_MAX_LENGTH = 300;
+
+function countBioCharacters(value: string) {
+  return Array.from(value).length;
+}
 
 export default function EditProfile() {
   const { data, isPending, error } = useProfile();
@@ -61,14 +67,49 @@ function EditProfileForm({
           name: profile.name,
           email: profile.email ?? '',
           phone: profile.phone ?? '',
+          bio: profile.bio ?? '',
         }
       : {
           name: '',
           email: '',
           phone: '',
+          bio: '',
         },
   );
   const [formError, setFormError] = useState<string | null>(null);
+  const disableRemovalPreventionRef = useRef<() => void>(() => {});
+
+  const hasUnsavedChanges = Boolean(
+    profile &&
+      (form.name.trim() !== profile.name.trim() ||
+        form.email.trim() !== (profile.email ?? '').trim() ||
+        form.phone.trim() !== (profile.phone ?? '').trim() ||
+        form.bio.trim() !== (profile.bio ?? '').trim()),
+  );
+
+  const disableRemovalPrevention = usePreventRemove(
+    hasUnsavedChanges,
+    ({ repeat }) => {
+      Alert.alert(
+        'Discard unsaved changes?',
+        'Your profile edits have not been saved.',
+        [
+          { text: 'Keep editing', style: 'cancel' },
+          {
+            text: 'Discard',
+            style: 'destructive',
+            onPress: () => {
+              disableRemovalPreventionRef.current();
+              repeat();
+            },
+          },
+        ],
+      );
+    },
+  );
+  useEffect(() => {
+    disableRemovalPreventionRef.current = disableRemovalPrevention;
+  }, [disableRemovalPrevention]);
 
   const checklist = useMemo<ProfileChecklist>(() => {
     const items = [
@@ -98,8 +139,22 @@ function EditProfileForm({
     setFormError(null);
   };
 
+  const setBio = (value: string) => {
+    const characters = Array.from(value);
+    setField(
+      'bio',
+      characters.length > BIO_MAX_LENGTH
+        ? characters.slice(0, BIO_MAX_LENGTH).join('')
+        : value,
+    );
+  };
+
   const save = async () => {
     if (submitLock.current || updateProfile.isPending) {
+      return;
+    }
+    if (countBioCharacters(form.bio) > BIO_MAX_LENGTH) {
+      setFormError(`Bio must be ${BIO_MAX_LENGTH} characters or fewer.`);
       return;
     }
     if (!form.name.trim()) {
@@ -121,8 +176,25 @@ function EditProfileForm({
       setFormError('Keep your phone number filled in; it cannot be removed here.');
       return;
     }
+    const bio = form.bio.trim();
+    if (bio !== (profile?.bio ?? '').trim()) {
+      setFormError(
+        'Bio changes cannot be saved yet because the current profile API does not accept a bio. Your edits are still on this screen.',
+      );
+      return;
+    }
     if (!userId) {
       setFormError('Your account could not be identified. Please sign in again.');
+      return;
+    }
+
+    const hasProfileChanges =
+      form.name.trim() !== (profile?.name ?? '').trim() ||
+      form.email.trim() !== (profile?.email ?? '').trim() ||
+      form.phone.trim() !== (profile?.phone ?? '').trim();
+    if (!hasProfileChanges) {
+      Alert.alert('No changes', 'Your profile is already up to date.');
+      router.back();
       return;
     }
 
@@ -135,9 +207,18 @@ function EditProfileForm({
           name: form.name.trim(),
           email: form.email.trim(),
           phone: form.phone.trim(),
+          bio,
         },
       });
+      setForm((current) => ({
+        ...current,
+        name: current.name.trim(),
+        email: current.email.trim(),
+        phone: current.phone.trim(),
+        bio,
+      }));
       Alert.alert('Profile updated', 'Your profile changes have been saved.');
+      disableRemovalPrevention();
       router.back();
     } catch (saveError) {
       setFormError(
@@ -175,7 +256,7 @@ function EditProfileForm({
       </View>
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboard}
       >
         {isPending ? (
@@ -228,6 +309,32 @@ function EditProfileForm({
                 value={form.phone}
                 onChangeText={(value) => setField('phone', value)}
               />
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>Bio</Text>
+                <TextInput
+                  accessibilityLabel="Bio"
+                  accessibilityHint={`Up to ${BIO_MAX_LENGTH} characters`}
+                  autoCapitalize="sentences"
+                  multiline
+                  placeholder="Tell people about yourself, your expertise, and what you are building..."
+                  placeholderTextColor={AuthColors.muted}
+                  scrollEnabled
+                  style={[styles.input, styles.bioInput]}
+                  textAlignVertical="top"
+                  value={form.bio}
+                  onChangeText={setBio}
+                />
+                <Text
+                  accessibilityLabel={`${countBioCharacters(form.bio)} of ${BIO_MAX_LENGTH} characters`}
+                  style={[
+                    styles.bioCounter,
+                    countBioCharacters(form.bio) > BIO_MAX_LENGTH &&
+                      styles.bioCounterError,
+                  ]}
+                >
+                  {countBioCharacters(form.bio)}/{BIO_MAX_LENGTH}
+                </Text>
+              </View>
 
               <View style={styles.checklistCard}>
                 <View style={styles.checklistHeader}>
@@ -411,6 +518,19 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: 13,
     paddingVertical: 12,
+  },
+  bioInput: {
+    height: 136,
+    textAlignVertical: 'top',
+  },
+  bioCounter: {
+    alignSelf: 'flex-end',
+    color: AuthColors.secondary,
+    fontSize: 10,
+    marginTop: 5,
+  },
+  bioCounterError: {
+    color: '#A33B2B',
   },
   checklistCard: {
     backgroundColor: AuthColors.card,

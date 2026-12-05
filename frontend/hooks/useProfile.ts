@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
 import { profileService } from '@/services/profile';
 import { getPublicUserProfile, getUserLevel } from '@/services/users';
-import type { UpdateProfileFormData } from '@/types/profile';
+import type { UpdateProfileFormData, UserProfile } from '@/types/profile';
 
 export const profileKeys = {
   all: ['profile'] as const,
@@ -61,7 +61,20 @@ export function useUpdateProfile() {
       input: UpdateProfileFormData;
     }) => profileService.updateUserProfile(userId, input),
     onSuccess: async (profile, { userId }) => {
-      queryClient.setQueryData(profileKeys.current(userId), profile);
+      queryClient.setQueryData<UserProfile | null>(
+        profileKeys.current(userId),
+        (current) =>
+          current
+            ? {
+                ...current,
+                name: profile.name,
+                email: profile.email,
+                phone: profile.phone,
+                avatarUrl: profile.avatarUrl,
+                designation: profile.designation,
+              }
+            : profile,
+      );
       updateAuthenticatedUser({
         name: profile.name,
         email: profile.email ?? null,

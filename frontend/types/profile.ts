@@ -17,6 +17,7 @@ export interface UpdateProfileFormData {
   name: string;
   email: string;
   phone: string;
+  bio: string;
 }
 
 export interface ProfileFormData {
