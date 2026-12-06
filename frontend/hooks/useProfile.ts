@@ -53,14 +53,10 @@ export function useUpdateProfile() {
   const { updateAuthenticatedUser } = useAuth();
 
   return useMutation({
-    mutationFn: ({
-      userId,
-      input,
-    }: {
-      userId: string;
-      input: UpdateProfileFormData;
-    }) => profileService.updateUserProfile(userId, input),
-    onSuccess: async (profile, { userId }) => {
+    mutationFn: (input: UpdateProfileFormData) =>
+      profileService.updateCurrentProfile(input),
+    onSuccess: async (profile) => {
+      const userId = profile.id;
       queryClient.setQueryData<UserProfile | null>(
         profileKeys.current(userId),
         (current) =>
@@ -72,6 +68,15 @@ export function useUpdateProfile() {
                 phone: profile.phone,
                 avatarUrl: profile.avatarUrl,
                 designation: profile.designation,
+                specialization: profile.specialization,
+                location: profile.location,
+                bio: profile.bio,
+                role: profile.role,
+                field: profile.field,
+                locationVisible: profile.locationVisible,
+                availability: profile.availability,
+                userType: profile.userType,
+                profileVisibility: profile.profileVisibility,
               }
             : profile,
       );
@@ -82,6 +87,14 @@ export function useUpdateProfile() {
       });
       await queryClient.invalidateQueries({
         queryKey: profileKeys.current(userId),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: profileKeys.detail(userId),
+      });
+    },
+    onSettled: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: profileKeys.all,
       });
     },
   });

@@ -10,14 +10,38 @@ export interface UserProfile {
   experienceLevel: string;
   bio: string;
   interests: string;
-  profileVisibility?: ProfileVisibility;
+  role: string;
+  field: string;
+  locationVisible: boolean;
+  availability: string;
+  userType: UserAccountType;
+  profileVisibility: ProfileVisibilityEnum;
 }
 
+export type UserAccountType =
+  | 'STUDENT'
+  | 'PROFESSIONAL'
+  | 'CREATOR'
+  | 'RESEARCHER'
+  | 'RECRUITER';
+
+export type ProfileVisibilityEnum =
+  | 'PUBLIC'
+  | 'PRIVATE'
+  | 'CONNECTIONS_ONLY';
+
 export interface UpdateProfileFormData {
-  name: string;
-  email: string;
-  phone: string;
-  bio: string;
+  name?: string;
+  bio?: string | null;
+  role?: string | null;
+  field?: string | null;
+  location?: string | null;
+  locationVisible?: boolean;
+  availability?: string | null;
+  userType?: UserAccountType;
+  avatarUrl?: string | null;
+  profileVisibility?: ProfileVisibilityEnum;
+  image?: import('@/services/users').UserImageInput;
 }
 
 export interface ProfileFormData {
