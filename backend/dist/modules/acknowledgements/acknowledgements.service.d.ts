@@ -21,14 +21,14 @@ export declare class AcknowledgementsService {
                 createdAt: Date;
                 userId: string;
                 type: import("@prisma/client").$Enums.EvidenceType;
-                description: string | null;
-                visibility: import("@prisma/client").$Enums.Visibility;
                 userSkillId: string | null;
                 title: string;
+                description: string | null;
                 fileUrl: string | null;
                 organization: string | null;
                 startDate: Date | null;
                 endDate: Date | null;
+                visibility: import("@prisma/client").$Enums.Visibility;
                 verificationStatus: import("@prisma/client").$Enums.VerificationStatus;
             } | null;
         } & {
@@ -70,14 +70,14 @@ export declare class AcknowledgementsService {
             createdAt: Date;
             userId: string;
             type: import("@prisma/client").$Enums.EvidenceType;
-            description: string | null;
-            visibility: import("@prisma/client").$Enums.Visibility;
             userSkillId: string | null;
             title: string;
+            description: string | null;
             fileUrl: string | null;
             organization: string | null;
             startDate: Date | null;
             endDate: Date | null;
+            visibility: import("@prisma/client").$Enums.Visibility;
             verificationStatus: import("@prisma/client").$Enums.VerificationStatus;
         } | null;
     } & {
@@ -103,14 +103,14 @@ export declare class AcknowledgementsService {
             createdAt: Date;
             userId: string;
             type: import("@prisma/client").$Enums.EvidenceType;
-            description: string | null;
-            visibility: import("@prisma/client").$Enums.Visibility;
             userSkillId: string | null;
             title: string;
+            description: string | null;
             fileUrl: string | null;
             organization: string | null;
             startDate: Date | null;
             endDate: Date | null;
+            visibility: import("@prisma/client").$Enums.Visibility;
             verificationStatus: import("@prisma/client").$Enums.VerificationStatus;
         } | null;
     } & {

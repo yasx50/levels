@@ -7,9 +7,9 @@ export declare class LevelsService implements OnModuleInit {
     getAllLevels(): Promise<{
         name: string;
         levelNumber: number;
+        description: string | null;
         scoreThreshold: import("@prisma/client/runtime/library").Decimal;
         themeConfig: import("@prisma/client/runtime/library").JsonValue | null;
-        description: string | null;
     }[]>;
     getUserLevel(userId: string): Promise<{
         userId: string;
@@ -18,9 +18,9 @@ export declare class LevelsService implements OnModuleInit {
         level: {
             name: string;
             levelNumber: number;
+            description: string | null;
             scoreThreshold: import("@prisma/client/runtime/library").Decimal;
             themeConfig: import("@prisma/client/runtime/library").JsonValue | null;
-            description: string | null;
         };
     }>;
     recalculateUserLevel(userId: string): Promise<{

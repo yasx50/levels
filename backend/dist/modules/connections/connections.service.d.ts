@@ -8,9 +8,9 @@ export declare class ConnectionsService {
         data: {
             id: string;
             createdAt: Date;
+            status: import("@prisma/client").$Enums.ConnectionStatus;
             requesterId: string;
             recipientId: string;
-            status: import("@prisma/client").$Enums.ConnectionStatus;
             respondedAt: Date | null;
             requester: {
                 id: string;
@@ -28,9 +28,9 @@ export declare class ConnectionsService {
         data: {
             id: string;
             createdAt: Date;
+            status: import("@prisma/client").$Enums.ConnectionStatus;
             requesterId: string;
             recipientId: string;
-            status: import("@prisma/client").$Enums.ConnectionStatus;
             respondedAt: Date | null;
             recipient: {
                 id: string;
@@ -48,9 +48,9 @@ export declare class ConnectionsService {
         data: {
             id: string;
             createdAt: Date;
+            status: import("@prisma/client").$Enums.ConnectionStatus;
             requesterId: string;
             recipientId: string;
-            status: import("@prisma/client").$Enums.ConnectionStatus;
             respondedAt: Date | null;
             requester: {
                 id: string;
@@ -76,9 +76,9 @@ export declare class ConnectionsService {
         data: {
             id: string;
             createdAt: Date;
+            status: import("@prisma/client").$Enums.ConnectionStatus;
             requesterId: string;
             recipientId: string;
-            status: import("@prisma/client").$Enums.ConnectionStatus;
             respondedAt: Date | null;
         };
     }>;
@@ -88,9 +88,9 @@ export declare class ConnectionsService {
         data: {
             id: string;
             createdAt: Date;
+            status: import("@prisma/client").$Enums.ConnectionStatus;
             requesterId: string;
             recipientId: string;
-            status: import("@prisma/client").$Enums.ConnectionStatus;
             respondedAt: Date | null;
         };
     }>;

@@ -18,7 +18,13 @@ async function bootstrap() {
     credentials: true, // only needed if you use cookies
   });
   app.setGlobalPrefix('api');
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  );
 
     const swagger = new DocumentBuilder()
     .setTitle('Skill Evolution Network API')

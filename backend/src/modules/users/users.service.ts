@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   ConflictException,
   ForbiddenException,
@@ -9,7 +10,29 @@ import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { uploadAvatar } from '../../utils/cloudinary/cloudinary.utility.js';
 import type { AvatarFile } from '../../utils/cloudinary/cloudinary.utility.js';
+import { UpdateProfileDto } from './dto/update-profile.dto.js';
+import { UpdateBioDto } from './dto/update-bio.dto.js';
+import { UpdateLocationDto } from './dto/update-location.dto.js';
+import { UpdateAvailabilityDto } from './dto/update-availability.dto.js';
+import { UpdateProfessionalInfoDto } from './dto/update-professional-info.dto.js';
 import * as bcrypt from 'bcrypt';
+import { Prisma, Visibility } from '@prisma/client';
+
+const completeProfileInclude = {
+  level: true,
+  skills: {
+    include: { skill: true },
+    orderBy: { createdAt: 'asc' as const },
+  },
+  evidence: {
+    include: { userSkill: { include: { skill: true } } },
+    orderBy: { createdAt: 'desc' as const },
+  },
+} satisfies Prisma.UserInclude;
+
+type CompleteProfile = Prisma.UserGetPayload<{
+  include: typeof completeProfileInclude;
+}>;
 
 @Injectable()
 export class UsersService {
@@ -110,6 +133,277 @@ export class UsersService {
 
       throw error;
     }
+  }
+
+  async getMyProfile(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: completeProfileInclude,
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    return this.serializeCompleteProfile(user);
+  }
+
+  async updateMyProfile(
+    userId: string,
+    dto: UpdateProfileDto,
+    image?: AvatarFile,
+  ) {
+    if (Object.keys(dto).length === 0 && !image) {
+      throw new BadRequestException('At least one profile field is required');
+    }
+
+    const data: Record<string, unknown> = {};
+
+    if (Object.prototype.hasOwnProperty.call(dto, 'name')) {
+      if (typeof dto.name !== 'string' || !dto.name.trim()) {
+        throw new BadRequestException('Name cannot be empty');
+      }
+      data.name = dto.name.trim();
+    }
+
+    for (const field of [
+      'bio',
+      'field',
+      'role',
+      'location',
+      'availability',
+    ] as const) {
+      if (Object.prototype.hasOwnProperty.call(dto, field)) {
+        const value = dto[field];
+        if (value === null) {
+          data[field] = null;
+        } else if (typeof value === 'string') {
+          const trimmed = value.trim();
+          data[field] = trimmed ? trimmed : null;
+        }
+      }
+    }
+
+    if (Object.prototype.hasOwnProperty.call(dto, 'locationVisible')) {
+      data.locationVisible = dto.locationVisible;
+    }
+    if (Object.prototype.hasOwnProperty.call(dto, 'userType')) {
+      data.userType = dto.userType;
+    }
+    if (Object.prototype.hasOwnProperty.call(dto, 'avatarUrl')) {
+      if (dto.avatarUrl !== null && typeof dto.avatarUrl === 'string') {
+        data.avatarUrl = dto.avatarUrl.trim() || null;
+      } else {
+        data.avatarUrl = null;
+      }
+    }
+
+    if (image) {
+      const avatar = await uploadAvatar(image);
+      data.avatarUrl = avatar.url;
+    }
+
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data,
+      include: completeProfileInclude,
+    });
+
+    return this.serializeCompleteProfile(user);
+  }
+
+  async updateMyBio(userId: string, dto: UpdateBioDto) {
+    if (!Object.prototype.hasOwnProperty.call(dto, 'bio')) {
+      throw new BadRequestException('Bio field is required');
+    }
+    const bio =
+      dto.bio === null
+        ? null
+        : typeof dto.bio === 'string'
+          ? dto.bio.trim() || null
+          : null;
+
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: { bio },
+      select: {
+        id: true,
+        name: true,
+        bio: true,
+        updatedAt: true,
+      },
+    });
+
+    return user;
+  }
+
+  async updateMyProfileVisibility(
+    userId: string,
+    profileVisibility: Visibility,
+  ) {
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { profileVisibility },
+      select: {
+        id: true,
+        profileVisibility: true,
+        updatedAt: true,
+      },
+    });
+  }
+
+  async updateMyLocation(userId: string, dto: UpdateLocationDto) {
+    if (
+      !Object.prototype.hasOwnProperty.call(dto, 'location') &&
+      !Object.prototype.hasOwnProperty.call(dto, 'locationVisible')
+    ) {
+      throw new BadRequestException(
+        'Location or locationVisible field is required',
+      );
+    }
+
+    const data: Record<string, unknown> = {};
+    if (Object.prototype.hasOwnProperty.call(dto, 'location')) {
+      data.location =
+        dto.location === null
+          ? null
+          : typeof dto.location === 'string'
+            ? dto.location.trim() || null
+            : null;
+    }
+    if (Object.prototype.hasOwnProperty.call(dto, 'locationVisible')) {
+      data.locationVisible = dto.locationVisible;
+    }
+
+    return this.prisma.user.update({
+      where: { id: userId },
+      data,
+      select: {
+        id: true,
+        location: true,
+        locationVisible: true,
+        updatedAt: true,
+      },
+    });
+  }
+
+  async updateMyAvailability(
+    userId: string,
+    dto: UpdateAvailabilityDto,
+  ) {
+    if (!Object.prototype.hasOwnProperty.call(dto, 'availability')) {
+      throw new BadRequestException('Availability field is required');
+    }
+
+    const availability =
+      dto.availability === null
+        ? null
+        : typeof dto.availability === 'string'
+          ? dto.availability.trim() || null
+          : null;
+
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { availability },
+      select: {
+        id: true,
+        availability: true,
+        updatedAt: true,
+      },
+    });
+  }
+
+  async updateMyProfessionalInfo(
+    userId: string,
+    dto: UpdateProfessionalInfoDto,
+  ) {
+    if (
+      !Object.prototype.hasOwnProperty.call(dto, 'role') &&
+      !Object.prototype.hasOwnProperty.call(dto, 'field')
+    ) {
+      throw new BadRequestException(
+        'Role or field field is required',
+      );
+    }
+
+    const data: Record<string, unknown> = {};
+    for (const field of ['role', 'field'] as const) {
+      if (Object.prototype.hasOwnProperty.call(dto, field)) {
+        const value = dto[field];
+        data[field] =
+          value === null
+            ? null
+            : typeof value === 'string'
+              ? value.trim() || null
+              : null;
+      }
+    }
+
+    return this.prisma.user.update({
+      where: { id: userId },
+      data,
+      select: {
+        id: true,
+        role: true,
+        field: true,
+        updatedAt: true,
+      },
+    });
+  }
+
+  private serializeCompleteProfile(user: CompleteProfile) {
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      image: user.image,
+      avatarUrl: user.avatarUrl,
+      userType: user.userType,
+      bio: user.bio,
+      field: user.field,
+      role: user.role,
+      location: user.location,
+      locationVisible: user.locationVisible,
+      availability: user.availability,
+      profileVisibility: user.profileVisibility,
+      levelNumber: user.levelNumber,
+      level: {
+        number: user.level.levelNumber,
+        name: user.level.name,
+        description: user.level.description,
+        scoreThreshold: Number(user.level.scoreThreshold),
+        themeConfig: user.level.themeConfig,
+      },
+      score: Number(user.score),
+      trustScore: Number(user.trustScore),
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+      skills: user.skills.map((userSkill) => ({
+        id: userSkill.id,
+        status: userSkill.status,
+        acknowledgementCount: userSkill.acknowledgementCount,
+        evidenceCount: userSkill.evidenceCount,
+        yearsExperience: userSkill.yearsExperience
+          ? Number(userSkill.yearsExperience)
+          : null,
+        skill: userSkill.skill,
+      })),
+      evidence: user.evidence.map((item) => ({
+        id: item.id,
+        type: item.type,
+        title: item.title,
+        description: item.description,
+        url: item.url,
+        fileUrl: item.fileUrl,
+        organization: item.organization,
+        startDate: item.startDate,
+        endDate: item.endDate,
+        visibility: item.visibility,
+        verificationStatus: item.verificationStatus,
+        createdAt: item.createdAt,
+        skill: item.userSkill?.skill ?? null,
+      })),
+    };
   }
 
   findAll() {
@@ -231,11 +525,15 @@ export class UsersService {
     return {
       id: user.id,
       name: user.name,
+      image: user.image,
       avatarUrl: user.avatarUrl,
+      userType: user.userType,
+      role: user.role,
       designation: user.role || user.field || this.formatUserType(user.userType),
       field: user.field,
       bio: user.bio,
-      location: user.locationVisible ? user.location : null,
+      location:
+        id === viewerId || user.locationVisible ? user.location : null,
       availability: user.availability,
       profileVisibility: user.profileVisibility,
       level: {
@@ -246,6 +544,7 @@ export class UsersService {
         scoreThreshold: Number(user.level.scoreThreshold),
         themeConfig: user.level.themeConfig,
       },
+      trustScore: Number(user.trustScore),
       levelHistory: user.levelHistory.map((history) => ({
         levelNumber: history.levelNumber,
         levelName: history.level.name,

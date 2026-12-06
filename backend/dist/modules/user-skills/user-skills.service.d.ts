@@ -14,8 +14,8 @@ export declare class UserSkillsService {
         id: string;
         createdAt: Date;
         userId: string;
-        status: import("@prisma/client").$Enums.UserSkillStatus;
         skillId: string;
+        status: import("@prisma/client").$Enums.UserSkillStatus;
         acknowledgementCount: number;
         evidenceCount: number;
         yearsExperience: import("@prisma/client/runtime/library").Decimal | null;
@@ -31,8 +31,8 @@ export declare class UserSkillsService {
         id: string;
         createdAt: Date;
         userId: string;
-        status: import("@prisma/client").$Enums.UserSkillStatus;
         skillId: string;
+        status: import("@prisma/client").$Enums.UserSkillStatus;
         acknowledgementCount: number;
         evidenceCount: number;
         yearsExperience: import("@prisma/client/runtime/library").Decimal | null;
@@ -41,9 +41,9 @@ export declare class UserSkillsService {
         user: {
             id: string;
             name: string;
-            userType: import("@prisma/client").$Enums.UserType;
             field: string | null;
             role: string | null;
+            userType: import("@prisma/client").$Enums.UserType;
             avatarUrl: string | null;
             profileVisibility: import("@prisma/client").$Enums.Visibility;
             levelNumber: number;
@@ -59,8 +59,8 @@ export declare class UserSkillsService {
             id: string;
             createdAt: Date;
             userId: string;
-            status: import("@prisma/client").$Enums.UserSkillStatus;
             skillId: string;
+            status: import("@prisma/client").$Enums.UserSkillStatus;
             acknowledgementCount: number;
             evidenceCount: number;
             yearsExperience: import("@prisma/client/runtime/library").Decimal | null;
@@ -104,8 +104,8 @@ export declare class UserSkillsService {
         id: string;
         createdAt: Date;
         userId: string;
-        status: import("@prisma/client").$Enums.UserSkillStatus;
         skillId: string;
+        status: import("@prisma/client").$Enums.UserSkillStatus;
         acknowledgementCount: number;
         evidenceCount: number;
         yearsExperience: import("@prisma/client/runtime/library").Decimal | null;

@@ -13,14 +13,14 @@ export declare class EvidenceService {
             createdAt: Date;
             userId: string;
             type: import("@prisma/client").$Enums.EvidenceType;
-            description: string | null;
-            visibility: import("@prisma/client").$Enums.Visibility;
             userSkillId: string | null;
             title: string;
+            description: string | null;
             fileUrl: string | null;
             organization: string | null;
             startDate: Date | null;
             endDate: Date | null;
+            visibility: import("@prisma/client").$Enums.Visibility;
             verificationStatus: import("@prisma/client").$Enums.VerificationStatus;
         };
         level: {
@@ -51,8 +51,8 @@ export declare class EvidenceService {
             id: string;
             createdAt: Date;
             userId: string;
-            status: import("@prisma/client").$Enums.UserSkillStatus;
             skillId: string;
+            status: import("@prisma/client").$Enums.UserSkillStatus;
             acknowledgementCount: number;
             evidenceCount: number;
             yearsExperience: import("@prisma/client/runtime/library").Decimal | null;
@@ -63,14 +63,14 @@ export declare class EvidenceService {
         createdAt: Date;
         userId: string;
         type: import("@prisma/client").$Enums.EvidenceType;
-        description: string | null;
-        visibility: import("@prisma/client").$Enums.Visibility;
         userSkillId: string | null;
         title: string;
+        description: string | null;
         fileUrl: string | null;
         organization: string | null;
         startDate: Date | null;
         endDate: Date | null;
+        visibility: import("@prisma/client").$Enums.Visibility;
         verificationStatus: import("@prisma/client").$Enums.VerificationStatus;
     })[]>;
     findOne(id: string): Promise<{
@@ -90,8 +90,8 @@ export declare class EvidenceService {
             id: string;
             createdAt: Date;
             userId: string;
-            status: import("@prisma/client").$Enums.UserSkillStatus;
             skillId: string;
+            status: import("@prisma/client").$Enums.UserSkillStatus;
             acknowledgementCount: number;
             evidenceCount: number;
             yearsExperience: import("@prisma/client/runtime/library").Decimal | null;
@@ -102,14 +102,14 @@ export declare class EvidenceService {
         createdAt: Date;
         userId: string;
         type: import("@prisma/client").$Enums.EvidenceType;
-        description: string | null;
-        visibility: import("@prisma/client").$Enums.Visibility;
         userSkillId: string | null;
         title: string;
+        description: string | null;
         fileUrl: string | null;
         organization: string | null;
         startDate: Date | null;
         endDate: Date | null;
+        visibility: import("@prisma/client").$Enums.Visibility;
         verificationStatus: import("@prisma/client").$Enums.VerificationStatus;
     }>;
 }
