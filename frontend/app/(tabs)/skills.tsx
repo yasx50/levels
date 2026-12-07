@@ -21,6 +21,8 @@ import { AuthColors } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { profileKeys } from '@/hooks/useProfile';
 import { skillKeys, useSkills, useUserSkills } from '@/hooks/useSkills';
+import { skillsService } from '@/services/skills';
+import { assignUserSkill } from '@/services/users';
 import {
   SKILL_CATEGORIES,
   type Skill,
@@ -72,17 +74,15 @@ export default function Skills() {
       },
     })),
   [profileSkillsQuery.data]);
-  const [customLibrary, setCustomLibrary] = useState<SkillLibraryItem[]>([]);
   const library = useMemo<SkillLibraryItem[]>(
     () => [
-      ...customLibrary,
       ...(globalSkills.data ?? []).map((skill) => ({
         id: skill.id,
         name: skill.name,
         category: skill.category,
       })),
     ],
-    [customLibrary, globalSkills.data],
+    [globalSkills.data],
   );
   const error = profileSkillsQuery.error ?? globalSkills.error;
   const isPending = profileSkillsQuery.isPending || globalSkills.isPending;
@@ -202,7 +202,7 @@ export default function Skills() {
     );
   };
 
-  const submitCustomSkill = () => {
+  const submitCustomSkill = async () => {
     const name = customName.trim();
     if (!name) {
       setFormError('Enter a skill name to continue.');
@@ -229,32 +229,44 @@ export default function Skills() {
       return;
     }
 
-    const created: SkillLibraryItem = {
-      id: `custom-${Date.now()}`,
-      name,
-      category: customCategory,
-      associatedUsers: 0,
-    };
-    setCustomLibrary((current) => [created, ...current]);
-    setSelected((current) => [
-      ...current.filter((item) => item.id !== created.id),
-      {
-        id: created.id,
-        name: created.name,
-        category: created.category,
+    setIsAdding(true);
+    setFormError(null);
+    try {
+      const created = await skillsService.createSkill({
+        name,
+        category: customCategory,
         experienceYears: 0,
         experienceMonths: 0,
-        isExistingProfileSkill: false,
-      },
-    ]);
-    setCustomVisible(false);
-    setCustomName('');
-    setCustomCategory(null);
-    setFormError(null);
-    setFeedback('Custom skill created and selected.');
+        proficiency: 'Beginner',
+      });
+      await queryClient.invalidateQueries({ queryKey: skillKeys.list() });
+      setSelected((current) => [
+        ...current.filter((item) => item.id !== created.id),
+        {
+          id: created.id,
+          name: created.name,
+          category: created.category,
+          experienceYears: 0,
+          experienceMonths: 0,
+          isExistingProfileSkill: false,
+        },
+      ]);
+      setCustomVisible(false);
+      setCustomName('');
+      setCustomCategory(null);
+      setFeedback('Custom skill created and selected.');
+    } catch (error) {
+      setFormError(
+        error instanceof Error
+          ? error.message
+          : 'We could not create this skill. Please try again.',
+      );
+    } finally {
+      setIsAdding(false);
+    }
   };
 
-  const addSelectedSkills = () => {
+  const addSelectedSkills = async () => {
     const newSelections = selected.filter(
       (item) =>
         !profileSkills.some(
@@ -265,54 +277,49 @@ export default function Skills() {
     if (newSelections.length === 0) {
       return;
     }
+    if (!user?.id) {
+      setFormError('Sign in again before adding skills to your profile.');
+      return;
+    }
 
     setIsAdding(true);
-    setTimeout(() => {
-      queryClient.setQueryData<Skill[]>(
-        skillKeys.list(),
-        (current = []) => [
-          ...newSelections.map((item): Skill => ({
-            id: item.id.startsWith('custom-')
-              ? item.id
-              : item.id,
-            name: item.name,
-            category: item.category,
-            experienceYears: item.experienceYears,
-            experienceMonths: item.experienceMonths,
-            proficiency: 'Beginner',
-            acknowledgements: 0,
-            progress: 25,
-            description: 'Add a short description to tell your story.',
-            evidence: [],
-            people: [],
-            statistics: {
-              acknowledgements: 0,
-              evidenceItems: 0,
-              experienceYears: item.experienceYears,
-              momentum30Days: 0,
-            },
-          })),
-          ...current,
-        ],
-      );
-      queryClient.setQueryData(
-        profileKeys.overview(user?.id ?? ''),
-        (current: { stats: { skills: number; projects: number | null } } | undefined) => {
-          if (!current) return current;
-          return {
-            stats: {
-              ...current.stats,
-              skills: current.stats.skills + newSelections.length,
-            },
-          };
-        },
-      );
-      setIsAdding(false);
-      setSelected([]);
+    setFormError(null);
+    const addedIds: string[] = [];
+    try {
+      for (const item of newSelections) {
+        await assignUserSkill({
+          userId: user.id,
+          skillId: item.id,
+          yearsExperience:
+            Math.round((item.experienceYears + item.experienceMonths / 12) * 10) / 10,
+        });
+        addedIds.push(item.id);
+      }
       setFeedback(
-        `${newSelections.length} ${newSelections.length === 1 ? 'skill' : 'skills'} added to your profile.`,
+        `${addedIds.length} ${addedIds.length === 1 ? 'skill' : 'skills'} added to your profile.`,
       );
-    }, 350);
+    } catch (error) {
+      setFormError(
+        error instanceof Error
+          ? error.message
+          : 'We could not add these skills. Please try again.',
+      );
+    } finally {
+      if (addedIds.length > 0) {
+        setSelected((current) =>
+          current.filter((item) => !addedIds.includes(item.id)),
+        );
+      }
+      setIsAdding(false);
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: skillKeys.userList(user.id),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: profileKeys.overview(user.id),
+        }),
+      ]);
+    }
   };
 
   const newSelectionCount = selected.length;
@@ -599,6 +606,12 @@ export default function Skills() {
           </View>
         )}
 
+        {!customVisible && formError ? (
+          <View accessibilityRole="alert" style={styles.errorBanner}>
+            <Text style={styles.errorText}>{formError}</Text>
+          </View>
+        ) : null}
+
         <Pressable
           accessibilityRole="button"
           disabled={newSelectionCount === 0 || isAdding}
@@ -672,10 +685,15 @@ export default function Skills() {
 
             <Pressable
               accessibilityRole="button"
+              disabled={isAdding}
               style={styles.modalSubmit}
-              onPress={submitCustomSkill}
+              onPress={() => void submitCustomSkill()}
             >
-              <Text style={styles.addButtonText}>Create & Select</Text>
+              {isAdding ? (
+                <ActivityIndicator color={AuthColors.card} />
+              ) : (
+                <Text style={styles.addButtonText}>Create & Select</Text>
+              )}
             </Pressable>
           </View>
         </View>

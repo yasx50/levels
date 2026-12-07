@@ -234,6 +234,17 @@ export function getUserSkills(userId: string): Promise<UserSkillRecord[]> {
   );
 }
 
+export function assignUserSkill(input: {
+  userId: string;
+  skillId: string;
+  yearsExperience?: number;
+}): Promise<UserSkillRecord> {
+  return requestApi<UserSkillRecord>('/api/user-skills', {
+    method: 'POST',
+    body: input,
+  });
+}
+
 export function getUserLevel(userId: string): Promise<UserLevelRecord> {
   return requestApi<UserLevelRecord>(
     `/api/levels/user/${encodeURIComponent(userId)}`,
