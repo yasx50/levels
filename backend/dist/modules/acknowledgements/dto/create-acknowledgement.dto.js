@@ -9,26 +9,10 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 };
 import { IsOptional, IsString, IsUUID, MaxLength, } from 'class-validator';
 export class CreateAcknowledgementDto {
-    fromUserId;
-    toUserId;
-    skillId;
     evidenceId;
     reason;
 }
 __decorate([
-    IsUUID(),
-    __metadata("design:type", String)
-], CreateAcknowledgementDto.prototype, "fromUserId", void 0);
-__decorate([
-    IsUUID(),
-    __metadata("design:type", String)
-], CreateAcknowledgementDto.prototype, "toUserId", void 0);
-__decorate([
-    IsUUID(),
-    __metadata("design:type", String)
-], CreateAcknowledgementDto.prototype, "skillId", void 0);
-__decorate([
-    IsOptional(),
     IsUUID(),
     __metadata("design:type", String)
 ], CreateAcknowledgementDto.prototype, "evidenceId", void 0);

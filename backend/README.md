@@ -31,6 +31,15 @@
 $ npm install
 ```
 
+## Evidence and acknowledgements
+
+Evidence uploads use the existing Cloudinary configuration in `.env.example`
+(`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`).
+Apply pending database migrations with `npx prisma migrate deploy` before
+deploying the API. Uploaded attachments use Cloudinary's authenticated delivery
+type; the API issues expiring download URLs only after checking evidence
+visibility. Supported files are PDF, JPEG, PNG, and WebP up to 10 MB.
+
 ## Compile and run the project
 
 ```bash

@@ -9,7 +9,10 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { uploadAvatar } from '../../utils/cloudinary/cloudinary.utility.js';
-import type { AvatarFile } from '../../utils/cloudinary/cloudinary.utility.js';
+import {
+  getEvidenceFileAccessUrl,
+  type AvatarFile,
+} from '../../utils/cloudinary/cloudinary.utility.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { UpdateBioDto } from './dto/update-bio.dto.js';
 import { UpdateLocationDto } from './dto/update-location.dto.js';
@@ -394,11 +397,12 @@ export class UsersService {
         title: item.title,
         description: item.description,
         url: item.url,
-        fileUrl: item.fileUrl,
+        fileUrl: item.fileUrl ? getEvidenceFileAccessUrl(item.fileUrl) : null,
         organization: item.organization,
         startDate: item.startDate,
         endDate: item.endDate,
         visibility: item.visibility,
+        allowAcknowledgements: item.allowAcknowledgements,
         verificationStatus: item.verificationStatus,
         createdAt: item.createdAt,
         skill: item.userSkill?.skill ?? null,
@@ -444,7 +448,7 @@ export class UsersService {
         },
         evidence: {
           where: {
-            visibility: 'PUBLIC',
+            visibility: { in: ['PUBLIC', 'CONNECTIONS_ONLY'] },
           },
           include: {
             userSkill: {
@@ -522,6 +526,13 @@ export class UsersService {
       }
     }
 
+    const visibleEvidence = user.evidence.filter(
+      (item) =>
+        item.visibility === 'PUBLIC' ||
+        (item.visibility === 'CONNECTIONS_ONLY' &&
+          connectionStatus === 'accepted'),
+    );
+
     return {
       id: user.id,
       name: user.name,
@@ -561,16 +572,18 @@ export class UsersService {
           : null,
         skill: userSkill.skill,
       })),
-      evidence: user.evidence.map((item) => ({
+      evidence: visibleEvidence.map((item) => ({
         id: item.id,
         type: item.type,
         title: item.title,
         description: item.description,
         url: item.url,
-        fileUrl: item.fileUrl,
+        fileUrl: item.fileUrl ? getEvidenceFileAccessUrl(item.fileUrl) : null,
         organization: item.organization,
         startDate: item.startDate,
         endDate: item.endDate,
+        visibility: item.visibility,
+        allowAcknowledgements: item.allowAcknowledgements,
         verificationStatus: item.verificationStatus,
         createdAt: item.createdAt,
         skill: item.userSkill?.skill ?? null,
@@ -586,8 +599,8 @@ export class UsersService {
       stats: {
         skills: user.skills.length,
         acknowledgements: user.acknowledgementsReceived.length,
-        evidence: user.evidence.length,
-        projects: user.evidence.filter((item) =>
+        evidence: visibleEvidence.length,
+        projects: visibleEvidence.filter((item) =>
           ['PROJECT', 'PORTFOLIO'].includes(item.type),
         ).length,
         level: user.levelNumber,

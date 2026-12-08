@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -20,22 +21,26 @@ import { DashboardHeader } from '@/components/home/DashboardHeader';
 import { AuthColors } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useDiscoveryFeed } from '@/hooks/useDiscover';
+import { useDiscoverEvidence } from '@/hooks/useEvidence';
+import type { EvidenceRecord } from '@/services/evidence';
 import {
   mockDiscoverProjects,
   mockDiscoverSkills,
 } from '@/services/discover.mock';
 
-type DiscoverTab = 'people' | 'skills' | 'projects';
+type DiscoverTab = 'people' | 'skills' | 'projects' | 'evidence';
 
 const TABS: { id: DiscoverTab; label: string }[] = [
   { id: 'people', label: 'People' },
   { id: 'skills', label: 'Skills' },
   { id: 'projects', label: 'Projects' },
+  { id: 'evidence', label: 'Evidence' },
 ];
 
 export default function Discover() {
   const { user } = useAuth();
   const discovery = useDiscoveryFeed(user?.id ?? '');
+  const evidenceQuery = useDiscoverEvidence();
   const [activeTab, setActiveTab] = useState<DiscoverTab>('people');
   const [search, setSearch] = useState('');
 
@@ -74,9 +79,33 @@ export default function Discover() {
         .includes(normalizedSearch),
     );
   }, [normalizedSearch]);
+  const evidence = useMemo(() => {
+    const items = evidenceQuery.data ?? [];
+    if (!normalizedSearch) return items;
+    return items.filter((item) =>
+      [
+        item.title,
+        item.description ?? '',
+        item.organization ?? '',
+        item.type,
+        item.user.name,
+        item.user.role ?? '',
+        item.userSkill?.skill.name ?? '',
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(normalizedSearch),
+    );
+  }, [evidenceQuery.data, normalizedSearch]);
 
   const visibleCount =
-    activeTab === 'people' ? people.length : activeTab === 'skills' ? skills.length : projects.length;
+    activeTab === 'people'
+      ? people.length
+      : activeTab === 'skills'
+        ? skills.length
+        : activeTab === 'projects'
+          ? projects.length
+          : evidence.length;
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
@@ -166,6 +195,30 @@ export default function Discover() {
               <Text style={styles.retryText}>Try again</Text>
             </Pressable>
           </View>
+        ) : activeTab === 'evidence' && evidenceQuery.isPending ? (
+          <View style={styles.statePanel}>
+            <ActivityIndicator color={AuthColors.primary} size="small" />
+            <Text style={styles.stateText}>Loading evidence...</Text>
+            <View style={styles.skeletonCard} />
+            <View style={styles.skeletonCard} />
+          </View>
+        ) : activeTab === 'evidence' && evidenceQuery.isError ? (
+          <View style={styles.statePanel}>
+            <Ionicons color={AuthColors.primary} name="cloud-offline-outline" size={24} />
+            <Text style={styles.stateTitle}>We couldn&apos;t load evidence</Text>
+            <Text style={styles.stateText}>
+              {evidenceQuery.error instanceof Error
+                ? evidenceQuery.error.message
+                : 'Please check your connection and try again.'}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              style={styles.retryButton}
+              onPress={() => void evidenceQuery.refetch()}
+            >
+              <Text style={styles.retryText}>Try again</Text>
+            </Pressable>
+          </View>
         ) : (
           <>
             {activeTab === 'people' ? (
@@ -251,6 +304,37 @@ export default function Discover() {
                 )}
               </>
             ) : null}
+
+            {activeTab === 'evidence' ? (
+              <>
+                <View style={styles.sectionHeading}>
+                  <Text style={styles.sectionTitle}>Evidence from the SEN community</Text>
+                  <Text style={styles.resultCount}>{visibleCount} items</Text>
+                </View>
+                {evidence.length ? (
+                  evidence.map((item) => (
+                    <EvidenceDiscoveryCard
+                      key={item.id}
+                      item={item}
+                      onPress={() => router.push({
+                        pathname: '/evidence/[evidenceId]',
+                        params: { evidenceId: item.id },
+                      })}
+                      onOwnerPress={() => router.push({
+                        pathname: '/users/[userId]',
+                        params: { userId: item.userId },
+                      })}
+                    />
+                  ))
+                ) : (
+                  <EmptyState
+                    emptyTitle="No evidence to discover yet"
+                    emptyDescription="Published evidence will appear here when it is visible to you."
+                    query={search}
+                  />
+                )}
+              </>
+            ) : null}
           </>
         )}
       </ScrollView>
@@ -258,12 +342,72 @@ export default function Discover() {
   );
 }
 
+function EvidenceDiscoveryCard({
+  item,
+  onPress,
+  onOwnerPress,
+}: {
+  item: EvidenceRecord;
+  onPress: () => void;
+  onOwnerPress: () => void;
+}) {
+  return (
+    <View style={styles.evidenceCard}>
+      <Pressable
+        accessibilityRole="button"
+        style={styles.evidenceCardMain}
+        onPress={onPress}
+      >
+        <Text style={styles.evidenceType}>
+          {item.type.toLowerCase().replace(/^\w/, (letter) => letter.toUpperCase())} evidence
+        </Text>
+        <Text numberOfLines={2} style={styles.evidenceTitle}>{item.title}</Text>
+        {item.description ? (
+          <Text numberOfLines={3} style={styles.evidenceDescription}>
+            {item.description}
+          </Text>
+        ) : null}
+        <Text style={styles.evidenceMeta}>
+          {item.userSkill?.skill.name ?? 'Professional evidence'}
+          {item.organization ? ` · ${item.organization}` : ''}
+        </Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        style={styles.evidenceOwner}
+        onPress={onOwnerPress}
+      >
+        <View style={styles.evidenceAvatar}>
+          {item.user.avatarUrl ? (
+            <Image source={{ uri: item.user.avatarUrl }} style={styles.evidenceAvatarImage} />
+          ) : (
+            <Text style={styles.evidenceAvatarText}>
+              {item.user.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? '').join('').toUpperCase()}
+            </Text>
+          )}
+        </View>
+        <View style={styles.evidenceOwnerCopy}>
+          <Text numberOfLines={1} style={styles.evidenceOwnerName}>{item.user.name}</Text>
+          <Text numberOfLines={1} style={styles.evidenceMeta}>
+            {item.user.role || item.user.field || `Level ${item.user.levelNumber}`}
+          </Text>
+        </View>
+        <Ionicons color={AuthColors.muted} name="chevron-forward" size={15} />
+      </Pressable>
+    </View>
+  );
+}
+
 function EmptyState({
   query,
   isEmpty = false,
+  emptyTitle,
+  emptyDescription,
 }: {
   query: string;
   isEmpty?: boolean;
+  emptyTitle?: string;
+  emptyDescription?: string;
 }) {
   return (
     <View style={styles.emptyPanel}>
@@ -271,14 +415,14 @@ function EmptyState({
         <Ionicons color={AuthColors.primary} name="search-outline" size={22} />
       </View>
       <Text style={styles.emptyTitle}>
-        {isEmpty ? 'No people to discover yet' : 'No discoveries found'}
+        {emptyTitle ?? (isEmpty ? 'No people to discover yet' : 'No discoveries found')}
       </Text>
       <Text style={styles.emptyDescription}>
-        {isEmpty
+        {emptyDescription ?? (isEmpty
           ? 'There are no other profiles available right now.'
           : query.trim()
             ? `No matches found for "${query.trim()}". Try a broader search.`
-            : 'Try refreshing or check back later.'}
+            : 'Try refreshing or check back later.')}
       </Text>
     </View>
   );
@@ -375,6 +519,73 @@ const styles = StyleSheet.create({
   resultCount: {
     color: AuthColors.secondary,
     fontSize: 10,
+  },
+  evidenceCard: {
+    backgroundColor: AuthColors.card,
+    borderColor: AuthColors.border,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 10,
+    padding: 13,
+  },
+  evidenceCardMain: {
+    paddingBottom: 11,
+  },
+  evidenceType: {
+    color: AuthColors.primary,
+    fontSize: 9,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+  },
+  evidenceTitle: {
+    color: AuthColors.text,
+    fontSize: 14,
+    fontWeight: '800',
+    marginTop: 5,
+  },
+  evidenceDescription: {
+    color: AuthColors.secondary,
+    fontSize: 10,
+    lineHeight: 15,
+    marginTop: 7,
+  },
+  evidenceMeta: {
+    color: AuthColors.secondary,
+    fontSize: 9,
+    marginTop: 5,
+  },
+  evidenceOwner: {
+    alignItems: 'center',
+    borderTopColor: AuthColors.border,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    gap: 8,
+    paddingTop: 10,
+  },
+  evidenceAvatar: {
+    alignItems: 'center',
+    backgroundColor: '#F1E8DF',
+    borderRadius: 16,
+    height: 32,
+    justifyContent: 'center',
+    width: 32,
+  },
+  evidenceAvatarText: {
+    color: AuthColors.primary,
+    fontSize: 9,
+    fontWeight: '800',
+  },
+  evidenceAvatarImage: {
+    height: '100%',
+    width: '100%',
+  },
+  evidenceOwnerCopy: {
+    flex: 1,
+  },
+  evidenceOwnerName: {
+    color: AuthColors.text,
+    fontSize: 10,
+    fontWeight: '700',
   },
   statePanel: {
     alignItems: 'center',

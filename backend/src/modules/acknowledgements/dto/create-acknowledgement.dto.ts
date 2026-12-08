@@ -8,17 +8,7 @@ import {
 
 export class CreateAcknowledgementDto {
   @IsUUID()
-  fromUserId: string;
-
-  @IsUUID()
-  toUserId: string;
-
-  @IsUUID()
-  skillId: string;
-
-  @IsOptional()
-  @IsUUID()
-  evidenceId?: string;
+  evidenceId: string;
 
   @IsOptional()
   @IsString()

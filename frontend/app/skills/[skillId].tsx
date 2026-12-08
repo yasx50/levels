@@ -153,6 +153,24 @@ export default function SkillDetail() {
               </Text>
             </View>
 
+            {skill.isOwnSkill ? (
+              <Pressable
+                accessibilityRole="button"
+                style={styles.addEvidenceButton}
+                onPress={() => router.push({
+                  pathname: '/evidence/add',
+                  params: {
+                    skillId,
+                    userSkillId: skill.userSkillId,
+                    previous: 'Skill details',
+                  },
+                })}
+              >
+                <Ionicons color={AuthColors.primary} name="add-circle-outline" size={17} />
+                <Text style={styles.addEvidenceText}>Add evidence</Text>
+              </Pressable>
+            ) : null}
+
             <View style={styles.tabs}>
               {TABS.map((tab) => (
                 <Pressable
@@ -311,6 +329,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginTop: 13,
     padding: 17,
+  },
+  addEvidenceButton: {
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: AuthColors.card,
+    borderColor: AuthColors.border,
+    borderRadius: 9,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+  },
+  addEvidenceText: {
+    color: AuthColors.primary,
+    fontSize: 10,
+    fontWeight: '700',
   },
   skillIcon: {
     alignItems: 'center',

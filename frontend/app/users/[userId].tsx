@@ -161,11 +161,22 @@ export default function UserProfile() {
             {profile.evidence.length ? (
               <Section title="Evidence" icon="document-text-outline" accent={theme.accent}>
                 {profile.evidence.map((item) => (
-                  <View key={item.id} style={[styles.evidenceItem, { borderColor: theme.accentSoft }]}>
+                  <Pressable
+                    key={item.id}
+                    accessibilityRole="button"
+                    style={[styles.evidenceItem, { borderColor: theme.accentSoft }]}
+                    onPress={() => router.push({
+                      pathname: '/evidence/[evidenceId]',
+                      params: { evidenceId: item.id },
+                    })}
+                  >
                     <Text style={styles.itemTitle}>{item.title}</Text>
                     {item.organization ? <Text style={styles.itemMeta}>{item.organization}</Text> : null}
-                    {item.description ? <Text style={styles.body}>{item.description}</Text> : null}
-                  </View>
+                    {item.description ? <Text numberOfLines={3} style={styles.body}>{item.description}</Text> : null}
+                    <Text style={styles.itemMeta}>
+                      {item.skill?.name ?? item.type} · {new Date(item.createdAt).toLocaleDateString()}
+                    </Text>
+                  </Pressable>
                 ))}
               </Section>
             ) : null}

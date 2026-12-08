@@ -10,5 +10,6 @@ import { EvidenceService } from './evidence.service.js';
   imports: [PrismaModule, LevelsModule],
   controllers: [EvidenceController],
   providers: [EvidenceService],
+  exports: [EvidenceService],
 })
 export class EvidenceModule {}

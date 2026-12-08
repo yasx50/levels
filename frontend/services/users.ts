@@ -74,6 +74,8 @@ export type PublicUserProfile = {
     organization: string | null;
     startDate: string | null;
     endDate: string | null;
+    visibility: 'PUBLIC' | 'PRIVATE' | 'CONNECTIONS_ONLY';
+    allowAcknowledgements: boolean;
     verificationStatus: string;
     createdAt: string;
     skill: { id: string; name: string; category: string | null } | null;
@@ -150,6 +152,7 @@ export type UserEvidenceRecord = {
   startDate: string | null;
   endDate: string | null;
   visibility: string;
+  allowAcknowledgements: boolean;
   verificationStatus: string;
   createdAt: string;
   userSkill?: UserSkillRecord | null;

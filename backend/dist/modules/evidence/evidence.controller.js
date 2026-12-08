@@ -10,43 +10,74 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Req, UploadedFile, UseGuards, UseInterceptors, } from '@nestjs/common';
+import { ApiBearerAuth, ApiConsumes, ApiOperation } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { EvidenceService } from './evidence.service.js';
 import { CreateEvidenceDto } from './dto/create-evidence.dto.js';
+import { BetterAuthGuard } from '../auth/better-auth.guard.js';
+import { MAX_EVIDENCE_FILE_SIZE, } from '../../utils/cloudinary/cloudinary.utility.js';
 let EvidenceController = class EvidenceController {
     evidenceService;
     constructor(evidenceService) {
         this.evidenceService = evidenceService;
     }
-    create(dto) {
-        return this.evidenceService.create(dto);
+    create(request, dto, file) {
+        return this.evidenceService.create(request.authUser.id, dto, file);
     }
-    findByUser(userId) {
-        return this.evidenceService.findByUser(userId);
+    findDiscover(request) {
+        return this.evidenceService.findDiscover(request.authUser.id);
     }
-    findOne(id) {
-        return this.evidenceService.findOne(id);
+    findByUser(userId, request) {
+        return this.evidenceService.findByUser(userId, request.authUser.id);
+    }
+    findOne(id, request) {
+        return this.evidenceService.findOne(id, request.authUser.id);
     }
 };
 __decorate([
     Post(),
-    __param(0, Body()),
+    UseGuards(BetterAuthGuard),
+    UseInterceptors(FileInterceptor('file', {
+        limits: { fileSize: MAX_EVIDENCE_FILE_SIZE },
+    })),
+    ApiBearerAuth(),
+    ApiConsumes('multipart/form-data', 'application/json'),
+    ApiOperation({ summary: 'Create evidence for an owned skill' }),
+    __param(0, Req()),
+    __param(1, Body()),
+    __param(2, UploadedFile()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [CreateEvidenceDto]),
+    __metadata("design:paramtypes", [Object, CreateEvidenceDto, Object]),
     __metadata("design:returntype", void 0)
 ], EvidenceController.prototype, "create", null);
 __decorate([
-    Get('user/:userId'),
-    __param(0, Param('userId', ParseUUIDPipe)),
+    Get('discover'),
+    UseGuards(BetterAuthGuard),
+    ApiBearerAuth(),
+    __param(0, Req()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], EvidenceController.prototype, "findDiscover", null);
+__decorate([
+    Get('user/:userId'),
+    UseGuards(BetterAuthGuard),
+    ApiBearerAuth(),
+    __param(0, Param('userId', ParseUUIDPipe)),
+    __param(1, Req()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", void 0)
 ], EvidenceController.prototype, "findByUser", null);
 __decorate([
     Get(':id'),
+    UseGuards(BetterAuthGuard),
+    ApiBearerAuth(),
     __param(0, Param('id', ParseUUIDPipe)),
+    __param(1, Req()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
+    __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", void 0)
 ], EvidenceController.prototype, "findOne", null);
 EvidenceController = __decorate([

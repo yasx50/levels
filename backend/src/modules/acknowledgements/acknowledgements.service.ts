@@ -7,8 +7,9 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
-import { PrismaService } from '../../prisma/prisma.service.js';;
+import { PrismaService } from '../../prisma/prisma.service.js';
 import { LevelsService } from '../levels/levels.service.js';
+import { EvidenceService } from '../evidence/evidence.service.js';
 import { CreateAcknowledgementDto } from './dto/create-acknowledgement.dto.js';
 
 @Injectable()
@@ -16,130 +17,79 @@ export class AcknowledgementsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly levelsService: LevelsService,
+    private readonly evidenceService: EvidenceService,
   ) {}
 
-  async create(dto: CreateAcknowledgementDto) {
-    const {
+  async create(fromUserId: string, dto: CreateAcknowledgementDto) {
+    const evidence = await this.evidenceService.getAccessibleEvidence(
+      dto.evidenceId,
       fromUserId,
-      toUserId,
-      skillId,
-      evidenceId,
-      reason,
-    } = dto;
+    );
 
-    // 1. A user cannot acknowledge themselves.
-    if (fromUserId === toUserId) {
+    if (evidence.userId === fromUserId) {
+      throw new BadRequestException('You cannot acknowledge your own evidence');
+    }
+    if (!evidence.allowAcknowledgements) {
       throw new BadRequestException(
-        'You cannot acknowledge your own skill',
+        'The owner has disabled acknowledgements for this evidence',
+      );
+    }
+    const userSkill = evidence.userSkill;
+    if (!userSkill) {
+      throw new BadRequestException(
+        'This evidence is not associated with a skill',
       );
     }
 
-    // 2. Both users must exist.
-    const [sender, recipient] = await Promise.all([
-      this.prisma.user.findUnique({
-        where: { id: fromUserId },
-        select: { id: true },
-      }),
-      this.prisma.user.findUnique({
-        where: { id: toUserId },
-        select: { id: true },
-      }),
-    ]);
-
-    if (!sender) {
-      throw new NotFoundException('Sender user not found');
-    }
-
-    if (!recipient) {
-      throw new NotFoundException('Recipient user not found');
-    }
-
-    // 3. The recipient must have this skill.
-    const recipientSkill =
-      await this.prisma.userSkill.findUnique({
-        where: {
-          userId_skillId: {
-            userId: toUserId,
-            skillId,
-          },
+    const toUserId = evidence.userId;
+    const skillId = userSkill.skillId;
+    const existing = await this.prisma.acknowledgement.findUnique({
+      where: {
+        fromUserId_toUserId_skillId: {
+          fromUserId,
+          toUserId,
+          skillId,
         },
-        select: { id: true },
-      });
-
-    if (!recipientSkill) {
-      throw new BadRequestException(
-        'The recipient does not have this skill',
-      );
-    }
-
-    // 4. If evidence is supplied, it must belong to the
-    // recipient and be linked to the selected skill.
-    if (evidenceId) {
-      const evidence =
-        await this.prisma.evidence.findFirst({
-          where: {
-            id: evidenceId,
-            userId: toUserId,
-            userSkillId: recipientSkill.id,
-          },
-          select: { id: true },
-        });
-
-      if (!evidence) {
-        throw new BadRequestException(
-          'Evidence must belong to the recipient and selected skill',
-        );
-      }
-    }
-
-    // 5. Prevent duplicate acknowledgement.
-    const existing =
-      await this.prisma.acknowledgement.findUnique({
-        where: {
-          fromUserId_toUserId_skillId: {
-            fromUserId,
-            toUserId,
-            skillId,
-          },
-        },
-      });
+      },
+    });
 
     if (existing) {
       throw new ConflictException(
-        'You have already acknowledged this skill for this user',
+        'You have already acknowledged this skill',
       );
     }
 
-    // 6. Save acknowledgement and increment the skill counter
-    // in one transaction.
     let acknowledgement;
-
     try {
       acknowledgement = await this.prisma.$transaction(
         async (tx) => {
-          const created =
-            await tx.acknowledgement.create({
-              data: {
-                fromUserId,
-                toUserId,
-                skillId,
-                evidenceId,
-                reason,
-                weight: 1,
+          const created = await tx.acknowledgement.create({
+            data: {
+              fromUserId,
+              toUserId,
+              skillId,
+              evidenceId: evidence.id,
+              reason: dto.reason?.trim() || null,
+              weight: 1,
+            },
+            include: {
+              fromUser: {
+                select: {
+                  id: true,
+                  name: true,
+                  avatarUrl: true,
+                  role: true,
+                  field: true,
+                  levelNumber: true,
+                },
               },
-              include: {
-                skill: true,
-                evidence: true,
-              },
-            });
+              skill: true,
+              evidence: true,
+            },
+          });
 
           await tx.userSkill.update({
-            where: {
-              userId_skillId: {
-                userId: toUserId,
-                skillId,
-              },
-            },
+            where: { id: userSkill.id },
             data: {
               acknowledgementCount: {
                 increment: 1,
@@ -159,14 +109,13 @@ export class AcknowledgementsService {
         error.code === 'P2002'
       ) {
         throw new ConflictException(
-          'This acknowledgement already exists',
+          'You have already acknowledged this skill',
         );
       }
 
       throw error;
     }
 
-    // 7. Recalculate the recipient's score and level.
     const updatedLevel =
       await this.levelsService.recalculateUserLevel(toUserId);
 
@@ -174,6 +123,61 @@ export class AcknowledgementsService {
       message: 'Acknowledgement created successfully',
       acknowledgement,
       level: updatedLevel,
+    };
+  }
+
+  async findByEvidence(evidenceId: string, viewerId: string) {
+    const evidence = await this.evidenceService.getAccessibleEvidence(
+      evidenceId,
+      viewerId,
+    );
+    const userSkill = evidence.userSkill;
+    if (!userSkill) {
+      return {
+        count: 0,
+        acknowledgedByCurrentUser: false,
+        eligible: false,
+        acknowledgements: [],
+      };
+    }
+
+    const [acknowledgements, existing] = await Promise.all([
+      this.prisma.acknowledgement.findMany({
+        where: { evidenceId },
+        include: {
+          fromUser: {
+            select: {
+              id: true,
+              name: true,
+              avatarUrl: true,
+              role: true,
+              field: true,
+              levelNumber: true,
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.acknowledgement.findUnique({
+        where: {
+          fromUserId_toUserId_skillId: {
+            fromUserId: viewerId,
+            toUserId: evidence.userId,
+            skillId: userSkill.skillId,
+          },
+        },
+        select: { id: true },
+      }),
+    ]);
+
+    return {
+      count: acknowledgements.length,
+      acknowledgedByCurrentUser: Boolean(existing),
+      eligible:
+        evidence.allowAcknowledgements &&
+        evidence.userId !== viewerId &&
+        !existing,
+      acknowledgements,
     };
   }
 

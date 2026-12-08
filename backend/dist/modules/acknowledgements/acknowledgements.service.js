@@ -10,61 +10,31 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 import { BadRequestException, ConflictException, Injectable, NotFoundException, } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
-;
 import { LevelsService } from '../levels/levels.service.js';
+import { EvidenceService } from '../evidence/evidence.service.js';
 let AcknowledgementsService = class AcknowledgementsService {
     prisma;
     levelsService;
-    constructor(prisma, levelsService) {
+    evidenceService;
+    constructor(prisma, levelsService, evidenceService) {
         this.prisma = prisma;
         this.levelsService = levelsService;
+        this.evidenceService = evidenceService;
     }
-    async create(dto) {
-        const { fromUserId, toUserId, skillId, evidenceId, reason, } = dto;
-        if (fromUserId === toUserId) {
-            throw new BadRequestException('You cannot acknowledge your own skill');
+    async create(fromUserId, dto) {
+        const evidence = await this.evidenceService.getAccessibleEvidence(dto.evidenceId, fromUserId);
+        if (evidence.userId === fromUserId) {
+            throw new BadRequestException('You cannot acknowledge your own evidence');
         }
-        const [sender, recipient] = await Promise.all([
-            this.prisma.user.findUnique({
-                where: { id: fromUserId },
-                select: { id: true },
-            }),
-            this.prisma.user.findUnique({
-                where: { id: toUserId },
-                select: { id: true },
-            }),
-        ]);
-        if (!sender) {
-            throw new NotFoundException('Sender user not found');
+        if (!evidence.allowAcknowledgements) {
+            throw new BadRequestException('The owner has disabled acknowledgements for this evidence');
         }
-        if (!recipient) {
-            throw new NotFoundException('Recipient user not found');
+        const userSkill = evidence.userSkill;
+        if (!userSkill) {
+            throw new BadRequestException('This evidence is not associated with a skill');
         }
-        const recipientSkill = await this.prisma.userSkill.findUnique({
-            where: {
-                userId_skillId: {
-                    userId: toUserId,
-                    skillId,
-                },
-            },
-            select: { id: true },
-        });
-        if (!recipientSkill) {
-            throw new BadRequestException('The recipient does not have this skill');
-        }
-        if (evidenceId) {
-            const evidence = await this.prisma.evidence.findFirst({
-                where: {
-                    id: evidenceId,
-                    userId: toUserId,
-                    userSkillId: recipientSkill.id,
-                },
-                select: { id: true },
-            });
-            if (!evidence) {
-                throw new BadRequestException('Evidence must belong to the recipient and selected skill');
-            }
-        }
+        const toUserId = evidence.userId;
+        const skillId = userSkill.skillId;
         const existing = await this.prisma.acknowledgement.findUnique({
             where: {
                 fromUserId_toUserId_skillId: {
@@ -75,7 +45,7 @@ let AcknowledgementsService = class AcknowledgementsService {
             },
         });
         if (existing) {
-            throw new ConflictException('You have already acknowledged this skill for this user');
+            throw new ConflictException('You have already acknowledged this skill');
         }
         let acknowledgement;
         try {
@@ -85,22 +55,27 @@ let AcknowledgementsService = class AcknowledgementsService {
                         fromUserId,
                         toUserId,
                         skillId,
-                        evidenceId,
-                        reason,
+                        evidenceId: evidence.id,
+                        reason: dto.reason?.trim() || null,
                         weight: 1,
                     },
                     include: {
+                        fromUser: {
+                            select: {
+                                id: true,
+                                name: true,
+                                avatarUrl: true,
+                                role: true,
+                                field: true,
+                                levelNumber: true,
+                            },
+                        },
                         skill: true,
                         evidence: true,
                     },
                 });
                 await tx.userSkill.update({
-                    where: {
-                        userId_skillId: {
-                            userId: toUserId,
-                            skillId,
-                        },
-                    },
+                    where: { id: userSkill.id },
                     data: {
                         acknowledgementCount: {
                             increment: 1,
@@ -114,7 +89,7 @@ let AcknowledgementsService = class AcknowledgementsService {
             if (error instanceof
                 Prisma.PrismaClientKnownRequestError &&
                 error.code === 'P2002') {
-                throw new ConflictException('This acknowledgement already exists');
+                throw new ConflictException('You have already acknowledged this skill');
             }
             throw error;
         }
@@ -123,6 +98,54 @@ let AcknowledgementsService = class AcknowledgementsService {
             message: 'Acknowledgement created successfully',
             acknowledgement,
             level: updatedLevel,
+        };
+    }
+    async findByEvidence(evidenceId, viewerId) {
+        const evidence = await this.evidenceService.getAccessibleEvidence(evidenceId, viewerId);
+        const userSkill = evidence.userSkill;
+        if (!userSkill) {
+            return {
+                count: 0,
+                acknowledgedByCurrentUser: false,
+                eligible: false,
+                acknowledgements: [],
+            };
+        }
+        const [acknowledgements, existing] = await Promise.all([
+            this.prisma.acknowledgement.findMany({
+                where: { evidenceId },
+                include: {
+                    fromUser: {
+                        select: {
+                            id: true,
+                            name: true,
+                            avatarUrl: true,
+                            role: true,
+                            field: true,
+                            levelNumber: true,
+                        },
+                    },
+                },
+                orderBy: { createdAt: 'desc' },
+            }),
+            this.prisma.acknowledgement.findUnique({
+                where: {
+                    fromUserId_toUserId_skillId: {
+                        fromUserId: viewerId,
+                        toUserId: evidence.userId,
+                        skillId: userSkill.skillId,
+                    },
+                },
+                select: { id: true },
+            }),
+        ]);
+        return {
+            count: acknowledgements.length,
+            acknowledgedByCurrentUser: Boolean(existing),
+            eligible: evidence.allowAcknowledgements &&
+                evidence.userId !== viewerId &&
+                !existing,
+            acknowledgements,
         };
     }
     async findReceived(userId) {
@@ -163,7 +186,8 @@ let AcknowledgementsService = class AcknowledgementsService {
 AcknowledgementsService = __decorate([
     Injectable(),
     __metadata("design:paramtypes", [PrismaService,
-        LevelsService])
+        LevelsService,
+        EvidenceService])
 ], AcknowledgementsService);
 export { AcknowledgementsService };
 //# sourceMappingURL=acknowledgements.service.js.map

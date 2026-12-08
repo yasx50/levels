@@ -1,7 +1,5 @@
-
 generator client {
   provider = "prisma-client-js"
- 
 }
 
 datasource db {
@@ -95,19 +93,19 @@ model User {
   accounts Account[]
 
   // Application relations
-  skills                    UserSkill[]
-  evidence                  Evidence[]
-  acknowledgementsGiven     Acknowledgement[] @relation("AckFrom")
-  acknowledgementsReceived  Acknowledgement[] @relation("AckTo")
-  levelHistory              LevelHistory[]
-  connectionsSent           Connection[] @relation("ConnRequester")
-  connectionsReceived       Connection[] @relation("ConnRecipient")
-  conversationsAsA          Conversation[] @relation("ConvUserA")
-  conversationsAsB          Conversation[] @relation("ConvUserB")
-  messagesSent              Message[] @relation("MessageSender")
-  messagesSharingMe          Message[] @relation("MessageSharedProfile")
-  notificationsReceived     Notification[] @relation("NotifRecipient")
-  notificationsTriggered    Notification[] @relation("NotifActor")
+  skills                   UserSkill[]
+  evidence                 Evidence[]
+  acknowledgementsGiven    Acknowledgement[] @relation("AckFrom")
+  acknowledgementsReceived Acknowledgement[] @relation("AckTo")
+  levelHistory             LevelHistory[]
+  connectionsSent          Connection[]      @relation("ConnRequester")
+  connectionsReceived      Connection[]      @relation("ConnRecipient")
+  conversationsAsA         Conversation[]    @relation("ConvUserA")
+  conversationsAsB         Conversation[]    @relation("ConvUserB")
+  messagesSent             Message[]         @relation("MessageSender")
+  messagesSharingMe        Message[]         @relation("MessageSharedProfile")
+  notificationsReceived    Notification[]    @relation("NotifRecipient")
+  notificationsTriggered   Notification[]    @relation("NotifActor")
 
   @@index([field])
   @@index([userType])
@@ -198,20 +196,21 @@ model UserSkill {
 // ───────────── EVIDENCE ─────────────
 
 model Evidence {
-  id                 String             @id @default(uuid())
-  userId             String
-  userSkillId        String?
-  type               EvidenceType
-  title              String
-  description        String?
-  url                String?
-  fileUrl            String?
-  organization       String?
-  startDate          DateTime?
-  endDate            DateTime?
-  visibility         Visibility         @default(PUBLIC)
-  verificationStatus VerificationStatus @default(UNVERIFIED)
-  createdAt          DateTime           @default(now())
+  id                    String             @id @default(uuid())
+  userId                String
+  userSkillId           String?
+  type                  EvidenceType
+  title                 String
+  description           String?
+  url                   String?
+  fileUrl               String?
+  organization          String?
+  startDate             DateTime?
+  endDate               DateTime?
+  visibility            Visibility         @default(PUBLIC)
+  allowAcknowledgements Boolean            @default(true)
+  verificationStatus    VerificationStatus @default(UNVERIFIED)
+  createdAt             DateTime           @default(now())
 
   user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   userSkill        UserSkill?        @relation(fields: [userSkillId], references: [id], onDelete: SetNull)
@@ -319,7 +318,7 @@ model Message {
 }
 
 model MessageAttachment {
-  id        String @id @default(uuid())
+  id        String  @id @default(uuid())
   messageId String
   fileUrl   String
   fileType  String?

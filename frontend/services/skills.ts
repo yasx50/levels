@@ -111,6 +111,7 @@ function mapUserSkill(userSkill: ApiUserSkill): Skill {
 
   return {
     id: userSkill.skill.id,
+    userSkillId: userSkill.id,
     name: userSkill.skill.name,
     category: normalizeCategory(userSkill.skill.category),
     experienceYears,

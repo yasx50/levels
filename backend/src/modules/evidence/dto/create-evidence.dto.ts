@@ -1,5 +1,6 @@
-
+import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsOptional,
@@ -7,20 +8,11 @@ import {
   IsUUID,
   MaxLength,
 } from 'class-validator';
-
-import {
-  EvidenceType,
-  Visibility,
-} 
- from '@prisma/client';
+import { EvidenceType, Visibility } from '@prisma/client';
 
 export class CreateEvidenceDto {
   @IsUUID()
-  userId: string;
-
-  @IsOptional()
-  @IsUUID()
-  userSkillId?: string;
+  userSkillId: string;
 
   @IsEnum(EvidenceType)
   type: EvidenceType;
@@ -41,11 +33,6 @@ export class CreateEvidenceDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(2048)
-  fileUrl?: string;
-
-  @IsOptional()
-  @IsString()
   @MaxLength(200)
   organization?: string;
 
@@ -60,4 +47,13 @@ export class CreateEvidenceDto {
   @IsOptional()
   @IsEnum(Visibility)
   visibility?: Visibility;
+
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    return value;
+  })
+  @IsBoolean()
+  allowAcknowledgements?: boolean;
 }

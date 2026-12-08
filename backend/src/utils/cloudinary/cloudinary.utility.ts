@@ -10,12 +10,28 @@ import {
 } from './cloudinary.types.js';
 
 export const MAX_AVATAR_SIZE = 2 * 1024 * 1024;
+export const MAX_EVIDENCE_FILE_SIZE = 10 * 1024 * 1024;
+const ALLOWED_EVIDENCE_MIME_TYPES = [
+  ...ALLOWED_IMAGE_TYPES,
+  'application/pdf',
+] as const;
 
 export type AvatarFile = {
   mimetype: string;
   size: number;
   buffer: Buffer;
 };
+
+export type EvidenceUploadFile = AvatarFile & {
+  originalname: string;
+};
+
+export type EvidenceUploadResult = CloudinaryUploadResult & {
+  resourceType: 'image' | 'raw';
+};
+
+const EVIDENCE_FILE_REFERENCE_PREFIX = 'evidence-file:';
+const EVIDENCE_FILE_URL_TTL_SECONDS = 60 * 60;
 
 export async function uploadAvatar(
   file: AvatarFile,
@@ -66,4 +82,124 @@ export async function uploadAvatar(
       'Unable to upload avatar to Cloudinary',
     );
   }
+}
+
+function isValidEvidenceFileSignature(file: EvidenceUploadFile) {
+  const { buffer, mimetype } = file;
+  if (mimetype === 'application/pdf') {
+    return buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+  }
+  if (mimetype === 'image/jpeg') {
+    return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (mimetype === 'image/png') {
+    return buffer.subarray(0, 8).equals(
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    );
+  }
+  return (
+    mimetype === 'image/webp' &&
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  );
+}
+
+export async function uploadEvidenceFile(
+  file: EvidenceUploadFile,
+): Promise<EvidenceUploadResult> {
+  if (!file) {
+    throw new BadRequestException('A supporting file is required');
+  }
+  if (
+    !ALLOWED_EVIDENCE_MIME_TYPES.includes(
+      file.mimetype as (typeof ALLOWED_EVIDENCE_MIME_TYPES)[number],
+    )
+  ) {
+    throw new BadRequestException(
+      'Supporting files must be PDF, JPEG, PNG, or WebP',
+    );
+  }
+  if (file.size > MAX_EVIDENCE_FILE_SIZE) {
+    throw new BadRequestException('Supporting files must be 10 MB or smaller');
+  }
+  if (!isValidEvidenceFileSignature(file)) {
+    throw new BadRequestException('The selected file is not a valid supported file');
+  }
+
+  const resourceType = file.mimetype === 'application/pdf' ? 'raw' : 'image';
+
+  try {
+    configureCloudinary();
+    const result = await new Promise<{
+      secure_url: string;
+      public_id: string;
+      format: string;
+    }>((resolve, reject) => {
+      const uploadStream = cloudinary.uploader.upload_stream(
+        {
+          folder: 'evidence',
+          resource_type: resourceType,
+          type: 'authenticated',
+          use_filename: true,
+          unique_filename: true,
+          filename_override: file.originalname,
+        },
+        (error, uploaded) => {
+          if (error) {
+            reject(error);
+          } else if (!uploaded) {
+            reject(new Error('Cloudinary returned no upload result'));
+          } else {
+            resolve(uploaded);
+          }
+        },
+      );
+      uploadStream.end(file.buffer);
+    });
+
+    return {
+      url: `${EVIDENCE_FILE_REFERENCE_PREFIX}${resourceType}:${encodeURIComponent(result.public_id)}:${result.format}`,
+      publicId: result.public_id,
+      resourceType,
+    };
+  } catch (error: unknown) {
+    console.error('Evidence file upload failed:', error);
+    throw new InternalServerErrorException(
+      'Unable to upload the evidence file',
+    );
+  }
+}
+
+export function getEvidenceFileAccessUrl(fileReference: string) {
+  const match =
+    /^evidence-file:(image|raw):([^:]+):([a-z0-9]+)$/i.exec(fileReference);
+
+  if (!match) {
+    if (fileReference.startsWith(EVIDENCE_FILE_REFERENCE_PREFIX)) {
+      throw new Error('Stored evidence file reference is invalid');
+    }
+    return fileReference;
+  }
+
+  const resourceType = match[1] === 'raw' ? 'raw' : 'image';
+  const publicId = decodeURIComponent(match[2]);
+  const format = resourceType === 'raw' ? '' : match[3];
+  configureCloudinary();
+
+  return cloudinary.utils.private_download_url(publicId, format, {
+    resource_type: resourceType,
+    type: 'authenticated',
+    expires_at: Math.floor(Date.now() / 1000) + EVIDENCE_FILE_URL_TTL_SECONDS,
+  });
+}
+
+export async function deleteEvidenceFile(
+  publicId: string,
+  resourceType: 'image' | 'raw',
+) {
+  configureCloudinary();
+  return cloudinary.uploader.destroy(publicId, {
+    resource_type: resourceType,
+    type: 'authenticated',
+  });
 }

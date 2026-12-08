@@ -10,6 +10,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 import { BadRequestException, Injectable, ConflictException, ForbiddenException, NotFoundException, } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { uploadAvatar } from '../../utils/cloudinary/cloudinary.utility.js';
+import { getEvidenceFileAccessUrl, } from '../../utils/cloudinary/cloudinary.utility.js';
 import * as bcrypt from 'bcrypt';
 const completeProfileInclude = {
     level: true,
@@ -326,11 +327,12 @@ let UsersService = class UsersService {
                 title: item.title,
                 description: item.description,
                 url: item.url,
-                fileUrl: item.fileUrl,
+                fileUrl: item.fileUrl ? getEvidenceFileAccessUrl(item.fileUrl) : null,
                 organization: item.organization,
                 startDate: item.startDate,
                 endDate: item.endDate,
                 visibility: item.visibility,
+                allowAcknowledgements: item.allowAcknowledgements,
                 verificationStatus: item.verificationStatus,
                 createdAt: item.createdAt,
                 skill: item.userSkill?.skill ?? null,
@@ -374,7 +376,7 @@ let UsersService = class UsersService {
                 },
                 evidence: {
                     where: {
-                        visibility: 'PUBLIC',
+                        visibility: { in: ['PUBLIC', 'CONNECTIONS_ONLY'] },
                     },
                     include: {
                         userSkill: {
@@ -441,6 +443,9 @@ let UsersService = class UsersService {
                 throw new ForbiddenException('This profile is visible to connections only');
             }
         }
+        const visibleEvidence = user.evidence.filter((item) => item.visibility === 'PUBLIC' ||
+            (item.visibility === 'CONNECTIONS_ONLY' &&
+                connectionStatus === 'accepted'));
         return {
             id: user.id,
             name: user.name,
@@ -479,16 +484,18 @@ let UsersService = class UsersService {
                     : null,
                 skill: userSkill.skill,
             })),
-            evidence: user.evidence.map((item) => ({
+            evidence: visibleEvidence.map((item) => ({
                 id: item.id,
                 type: item.type,
                 title: item.title,
                 description: item.description,
                 url: item.url,
-                fileUrl: item.fileUrl,
+                fileUrl: item.fileUrl ? getEvidenceFileAccessUrl(item.fileUrl) : null,
                 organization: item.organization,
                 startDate: item.startDate,
                 endDate: item.endDate,
+                visibility: item.visibility,
+                allowAcknowledgements: item.allowAcknowledgements,
                 verificationStatus: item.verificationStatus,
                 createdAt: item.createdAt,
                 skill: item.userSkill?.skill ?? null,
@@ -504,8 +511,8 @@ let UsersService = class UsersService {
             stats: {
                 skills: user.skills.length,
                 acknowledgements: user.acknowledgementsReceived.length,
-                evidence: user.evidence.length,
-                projects: user.evidence.filter((item) => ['PROJECT', 'PORTFOLIO'].includes(item.type)).length,
+                evidence: visibleEvidence.length,
+                projects: visibleEvidence.filter((item) => ['PROJECT', 'PORTFOLIO'].includes(item.type)).length,
                 level: user.levelNumber,
             },
             connection: {

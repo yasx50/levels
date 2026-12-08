@@ -1,25 +1,57 @@
 import { EvidenceService } from './evidence.service.js';
 import { CreateEvidenceDto } from './dto/create-evidence.dto.js';
+import type { AuthenticatedRequest } from '../auth/better-auth.guard.js';
+import { type EvidenceUploadFile } from '../../utils/cloudinary/cloudinary.utility.js';
 export declare class EvidenceController {
     private readonly evidenceService;
     constructor(evidenceService: EvidenceService);
-    create(dto: CreateEvidenceDto): Promise<{
+    create(request: AuthenticatedRequest, dto: CreateEvidenceDto, file?: EvidenceUploadFile): Promise<{
         message: string;
         evidence: {
-            url: string | null;
+            user: {
+                id: string;
+                name: string;
+                field: string | null;
+                role: string | null;
+                avatarUrl: string | null;
+                profileVisibility: import("@prisma/client").$Enums.Visibility;
+                levelNumber: number;
+            };
+            userSkill: ({
+                skill: {
+                    id: string;
+                    name: string;
+                    createdAt: Date;
+                    category: string | null;
+                };
+            } & {
+                id: string;
+                createdAt: Date;
+                userId: string;
+                skillId: string;
+                status: import("@prisma/client").$Enums.UserSkillStatus;
+                acknowledgementCount: number;
+                evidenceCount: number;
+                yearsExperience: import("@prisma/client/runtime/library").Decimal | null;
+            }) | null;
+        } & {
             id: string;
             createdAt: Date;
             userId: string;
-            type: import("@prisma/client").$Enums.EvidenceType;
             userSkillId: string | null;
+            type: import("@prisma/client").$Enums.EvidenceType;
             title: string;
             description: string | null;
+            url: string | null;
             fileUrl: string | null;
             organization: string | null;
             startDate: Date | null;
             endDate: Date | null;
             visibility: import("@prisma/client").$Enums.Visibility;
+            allowAcknowledgements: boolean;
             verificationStatus: import("@prisma/client").$Enums.VerificationStatus;
+        } & {
+            fileUrl: string | null;
         };
         level: {
             userId: string;
@@ -37,51 +69,21 @@ export declare class EvidenceController {
             };
         };
     }>;
-    findByUser(userId: string): Promise<({
-        userSkill: ({
-            skill: {
-                id: string;
-                createdAt: Date;
-                name: string;
-                category: string | null;
-            };
-        } & {
-            id: string;
-            createdAt: Date;
-            userId: string;
-            skillId: string;
-            status: import("@prisma/client").$Enums.UserSkillStatus;
-            acknowledgementCount: number;
-            evidenceCount: number;
-            yearsExperience: import("@prisma/client/runtime/library").Decimal | null;
-        }) | null;
-    } & {
-        url: string | null;
-        id: string;
-        createdAt: Date;
-        userId: string;
-        type: import("@prisma/client").$Enums.EvidenceType;
-        userSkillId: string | null;
-        title: string;
-        description: string | null;
-        fileUrl: string | null;
-        organization: string | null;
-        startDate: Date | null;
-        endDate: Date | null;
-        visibility: import("@prisma/client").$Enums.Visibility;
-        verificationStatus: import("@prisma/client").$Enums.VerificationStatus;
-    })[]>;
-    findOne(id: string): Promise<{
+    findDiscover(request: AuthenticatedRequest): Promise<({
         user: {
             id: string;
-            score: import("@prisma/client/runtime/library").Decimal;
+            name: string;
+            field: string | null;
+            role: string | null;
+            avatarUrl: string | null;
+            profileVisibility: import("@prisma/client").$Enums.Visibility;
             levelNumber: number;
         };
         userSkill: ({
             skill: {
                 id: string;
-                createdAt: Date;
                 name: string;
+                createdAt: Date;
                 category: string | null;
             };
         } & {
@@ -95,19 +97,114 @@ export declare class EvidenceController {
             yearsExperience: import("@prisma/client/runtime/library").Decimal | null;
         }) | null;
     } & {
-        url: string | null;
         id: string;
         createdAt: Date;
         userId: string;
-        type: import("@prisma/client").$Enums.EvidenceType;
         userSkillId: string | null;
+        type: import("@prisma/client").$Enums.EvidenceType;
         title: string;
         description: string | null;
+        url: string | null;
         fileUrl: string | null;
         organization: string | null;
         startDate: Date | null;
         endDate: Date | null;
         visibility: import("@prisma/client").$Enums.Visibility;
+        allowAcknowledgements: boolean;
         verificationStatus: import("@prisma/client").$Enums.VerificationStatus;
+    } & {
+        fileUrl: string | null;
+    })[]>;
+    findByUser(userId: string, request: AuthenticatedRequest): Promise<({
+        user: {
+            id: string;
+            name: string;
+            field: string | null;
+            role: string | null;
+            avatarUrl: string | null;
+            profileVisibility: import("@prisma/client").$Enums.Visibility;
+            levelNumber: number;
+        };
+        userSkill: ({
+            skill: {
+                id: string;
+                name: string;
+                createdAt: Date;
+                category: string | null;
+            };
+        } & {
+            id: string;
+            createdAt: Date;
+            userId: string;
+            skillId: string;
+            status: import("@prisma/client").$Enums.UserSkillStatus;
+            acknowledgementCount: number;
+            evidenceCount: number;
+            yearsExperience: import("@prisma/client/runtime/library").Decimal | null;
+        }) | null;
+    } & {
+        id: string;
+        createdAt: Date;
+        userId: string;
+        userSkillId: string | null;
+        type: import("@prisma/client").$Enums.EvidenceType;
+        title: string;
+        description: string | null;
+        url: string | null;
+        fileUrl: string | null;
+        organization: string | null;
+        startDate: Date | null;
+        endDate: Date | null;
+        visibility: import("@prisma/client").$Enums.Visibility;
+        allowAcknowledgements: boolean;
+        verificationStatus: import("@prisma/client").$Enums.VerificationStatus;
+    } & {
+        fileUrl: string | null;
+    })[]>;
+    findOne(id: string, request: AuthenticatedRequest): Promise<{
+        user: {
+            id: string;
+            name: string;
+            field: string | null;
+            role: string | null;
+            avatarUrl: string | null;
+            profileVisibility: import("@prisma/client").$Enums.Visibility;
+            levelNumber: number;
+        };
+        userSkill: ({
+            skill: {
+                id: string;
+                name: string;
+                createdAt: Date;
+                category: string | null;
+            };
+        } & {
+            id: string;
+            createdAt: Date;
+            userId: string;
+            skillId: string;
+            status: import("@prisma/client").$Enums.UserSkillStatus;
+            acknowledgementCount: number;
+            evidenceCount: number;
+            yearsExperience: import("@prisma/client/runtime/library").Decimal | null;
+        }) | null;
+    } & {
+        id: string;
+        createdAt: Date;
+        userId: string;
+        userSkillId: string | null;
+        type: import("@prisma/client").$Enums.EvidenceType;
+        title: string;
+        description: string | null;
+        url: string | null;
+        fileUrl: string | null;
+        organization: string | null;
+        startDate: Date | null;
+        endDate: Date | null;
+        visibility: import("@prisma/client").$Enums.Visibility;
+        allowAcknowledgements: boolean;
+        verificationStatus: import("@prisma/client").$Enums.VerificationStatus;
+    } & {
+        fileUrl: string | null;
     }>;
 }

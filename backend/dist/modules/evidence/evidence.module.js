@@ -16,6 +16,7 @@ EvidenceModule = __decorate([
         imports: [PrismaModule, LevelsModule],
         controllers: [EvidenceController],
         providers: [EvidenceService],
+        exports: [EvidenceService],
     })
 ], EvidenceModule);
 export { EvidenceModule };

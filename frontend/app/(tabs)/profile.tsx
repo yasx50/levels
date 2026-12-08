@@ -29,6 +29,7 @@ import {
   useProfileOverview,
 } from '@/hooks/useProfile';
 import { useUserSkills } from '@/hooks/useSkills';
+import { useEvidenceByUser } from '@/hooks/useEvidence';
 import type { UserProfile } from '@/types/profile';
 
 export default function Profile() {
@@ -38,6 +39,7 @@ export default function Profile() {
     useProfileOverview(profile?.id ?? '');
   const { data: level, error: levelError } = useProfileLevel(profile?.id ?? '');
   const userSkills = useUserSkills(profile?.id ?? '');
+  const userEvidence = useEvidenceByUser(profile?.id ?? '');
   const profileWithLevel = profile
     ? {
         ...profile,
@@ -123,6 +125,10 @@ export default function Profile() {
               </Text>
             ) : null}
             <ProfileActions
+              onAddEvidence={() => router.push({
+                pathname: '/evidence/add',
+                params: { previous: 'Profile' },
+              })}
               onEdit={() => router.push('/profile/edit')}
               onShare={() => {
                 void shareProfile(profile);
@@ -161,6 +167,34 @@ export default function Profile() {
                 <Text style={styles.stateText}>No skills assigned yet.</Text>
               </View>
             )}
+            {userEvidence.data?.length ? (
+              <View style={styles.skillsCard}>
+                <Text style={styles.skillsTitle}>Evidence</Text>
+                {userEvidence.data.map((item) => (
+                  <Pressable
+                    key={item.id}
+                    accessibilityRole="button"
+                    style={styles.skillRow}
+                    onPress={() => router.push({
+                      pathname: '/evidence/[evidenceId]',
+                      params: { evidenceId: item.id },
+                    })}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.skillName}>{item.title}</Text>
+                      <Text style={styles.skillMeta}>
+                        {item.userSkill?.skill.name ?? item.type}
+                      </Text>
+                    </View>
+                    <Ionicons color={AuthColors.primary} name="chevron-forward" size={16} />
+                  </Pressable>
+                ))}
+              </View>
+            ) : userEvidence.isPending ? (
+              <Text style={styles.auxiliaryState}>Loading your evidence...</Text>
+            ) : userEvidence.error ? (
+              <Text style={styles.auxiliaryError}>Your evidence could not be loaded.</Text>
+            ) : null}
             <ProfileOverviewHeading />
             {overview ? <ProfileOverviewCard overview={overview} /> : null}
             {overviewPending ? (

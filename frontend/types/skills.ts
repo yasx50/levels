@@ -38,6 +38,7 @@ export type SkillStatistics = {
 
 export type Skill = {
   id: string;
+  userSkillId?: string;
   name: string;
   category: SkillCategory;
   experienceYears: number;

@@ -7,27 +7,22 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
-import { IsDateString, IsEnum, IsOptional, IsString, IsUUID, MaxLength, } from 'class-validator';
-import { EvidenceType, Visibility, } from '@prisma/client';
+import { Transform } from 'class-transformer';
+import { IsBoolean, IsDateString, IsEnum, IsOptional, IsString, IsUUID, MaxLength, } from 'class-validator';
+import { EvidenceType, Visibility } from '@prisma/client';
 export class CreateEvidenceDto {
-    userId;
     userSkillId;
     type;
     title;
     description;
     url;
-    fileUrl;
     organization;
     startDate;
     endDate;
     visibility;
+    allowAcknowledgements;
 }
 __decorate([
-    IsUUID(),
-    __metadata("design:type", String)
-], CreateEvidenceDto.prototype, "userId", void 0);
-__decorate([
-    IsOptional(),
     IsUUID(),
     __metadata("design:type", String)
 ], CreateEvidenceDto.prototype, "userSkillId", void 0);
@@ -55,12 +50,6 @@ __decorate([
 __decorate([
     IsOptional(),
     IsString(),
-    MaxLength(2048),
-    __metadata("design:type", String)
-], CreateEvidenceDto.prototype, "fileUrl", void 0);
-__decorate([
-    IsOptional(),
-    IsString(),
     MaxLength(200),
     __metadata("design:type", String)
 ], CreateEvidenceDto.prototype, "organization", void 0);
@@ -79,4 +68,16 @@ __decorate([
     IsEnum(Visibility),
     __metadata("design:type", String)
 ], CreateEvidenceDto.prototype, "visibility", void 0);
+__decorate([
+    IsOptional(),
+    Transform(({ value }) => {
+        if (value === 'true')
+            return true;
+        if (value === 'false')
+            return false;
+        return value;
+    }),
+    IsBoolean(),
+    __metadata("design:type", Boolean)
+], CreateEvidenceDto.prototype, "allowAcknowledgements", void 0);
 //# sourceMappingURL=create-evidence.dto.js.map

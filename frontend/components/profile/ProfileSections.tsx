@@ -130,27 +130,38 @@ export function ProfileAvatar({
 type ActionsProps = {
   onEdit: () => void;
   onShare: () => void;
+  onAddEvidence: () => void;
 };
 
-export function ProfileActions({ onEdit, onShare }: ActionsProps) {
+export function ProfileActions({ onEdit, onShare, onAddEvidence }: ActionsProps) {
   return (
-    <View style={styles.actionRow}>
+    <View style={styles.actionStack}>
       <Pressable
         accessibilityRole="button"
         style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}
-        onPress={onEdit}
+        onPress={onAddEvidence}
       >
-        <Ionicons color={AuthColors.primary} name="create-outline" size={16} />
-        <Text style={styles.actionLabel}>Edit Profile</Text>
+        <Ionicons color={AuthColors.primary} name="document-attach-outline" size={16} />
+        <Text style={styles.actionLabel}>Add Evidence</Text>
       </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}
-        onPress={onShare}
-      >
-        <Ionicons color={AuthColors.primary} name="share-social-outline" size={15} />
-        <Text style={styles.actionLabel}>Share Profile</Text>
-      </Pressable>
+      <View style={[styles.actionRow, styles.secondaryActions]}>
+        <Pressable
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}
+          onPress={onEdit}
+        >
+          <Ionicons color={AuthColors.primary} name="create-outline" size={16} />
+          <Text style={styles.actionLabel}>Edit Profile</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}
+          onPress={onShare}
+        >
+          <Ionicons color={AuthColors.primary} name="share-social-outline" size={15} />
+          <Text style={styles.actionLabel}>Share Profile</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -320,6 +331,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
     marginBottom: 16,
+  },
+  actionStack: {
+    gap: 8,
+    marginBottom: 16,
+  },
+  secondaryActions: {
+    marginBottom: 0,
   },
   actionButton: {
     alignItems: 'center',
