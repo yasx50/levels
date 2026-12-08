@@ -170,19 +170,19 @@ export declare class UsersController {
         avatarUrl: string | null;
     }>;
     findAll(): import("@prisma/client").Prisma.PrismaPromise<{
+        id: string;
+        createdAt: Date;
+        name: string;
         level: {
             name: string;
             description: string | null;
         };
-        id: string;
-        createdAt: Date;
-        name: string;
+        userType: import("@prisma/client").$Enums.UserType;
         bio: string | null;
         field: string | null;
         role: string | null;
         location: string | null;
         locationVisible: boolean;
-        userType: import("@prisma/client").$Enums.UserType;
         avatarUrl: string | null;
         profileVisibility: import("@prisma/client").$Enums.Visibility;
         levelNumber: number;

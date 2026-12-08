@@ -4,11 +4,13 @@
 
 The sign-in screen uses the existing Better Auth endpoint at
 `POST /api/auth/sign-in/email`. Better Auth's bearer token is stored with
-Expo SecureStore on iOS and Android and sent with authenticated API requests.
-Set `EXPO_PUBLIC_API_URL` to the backend origin when it cannot be reached at
-the default address. The app uses `http://localhost:3000` except on Android
-emulators, where it uses `http://10.0.2.2:3000`. On a physical device, use the
-backend machine's reachable LAN address instead of `localhost`.
+Expo SecureStore on iOS and Android and in browser local storage on web, then
+sent with authenticated requests. This allows session restoration when the
+web app and API use different hosts instead of relying only on cross-site
+cookies. Set `EXPO_PUBLIC_API_URL` to the backend origin when it cannot be
+reached at the default address. The app uses `http://192.168.0.102:3000` except
+on Android emulators, where it uses `http://10.0.2.2:3000`. On a physical
+device, use the backend machine's reachable LAN address instead of `localhost`.
 
 The backend currently does not provide a dashboard endpoint. The app requests
 the provisional `GET /api/users/me/dashboard` route and displays a retryable

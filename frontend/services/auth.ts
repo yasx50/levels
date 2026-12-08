@@ -23,13 +23,19 @@ export function notifyUnauthorized() {
 
 export async function getAuthToken(): Promise<string | undefined> {
   if (Platform.OS === 'web') {
-    return undefined;
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
+    return window.localStorage.getItem(AUTH_TOKEN_KEY) ?? undefined;
   }
   return (await SecureStore.getItemAsync(AUTH_TOKEN_KEY)) ?? undefined;
 }
 
 export async function clearAuthToken() {
   if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(AUTH_TOKEN_KEY);
+    }
     return;
   }
   await SecureStore.deleteItemAsync(AUTH_TOKEN_KEY);
@@ -44,14 +50,19 @@ export const authClient = createAuthClient({
       token: getAuthToken,
     },
     onSuccess: async ({ response }) => {
-      if (Platform.OS === 'web') {
+      const token = response.headers.get('set-auth-token');
+      if (!token) {
         return;
       }
 
-      const token = response.headers.get('set-auth-token');
-      if (token) {
-        await SecureStore.setItemAsync(AUTH_TOKEN_KEY, token);
+      if (Platform.OS === 'web') {
+        if (typeof window !== 'undefined') {
+          window.localStorage.setItem(AUTH_TOKEN_KEY, token);
+        }
+        return;
       }
+
+      await SecureStore.setItemAsync(AUTH_TOKEN_KEY, token);
     },
     onError: async ({ response }) => {
       if (response.status === 401) {
