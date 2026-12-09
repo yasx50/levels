@@ -18,6 +18,8 @@ export type SkillEvidence = {
   dateAdded: string;
   type: string;
   source?: string;
+  verificationStatus?: string;
+  visibility?: string;
 };
 
 export type SkillRecognition = {
@@ -51,6 +53,13 @@ export type Skill = {
   people: SkillRecognition[];
   statistics: SkillStatistics;
   isOwnSkill?: boolean;
+  status?: string;
+  owner?: {
+    id: string;
+    name: string;
+    avatarUrl: string | null;
+    designation: string | null;
+  };
 };
 
 export type CreateSkillInput = {

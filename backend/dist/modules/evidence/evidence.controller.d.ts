@@ -20,8 +20,8 @@ export declare class EvidenceController {
             userSkill: ({
                 skill: {
                     id: string;
-                    name: string;
                     createdAt: Date;
+                    name: string;
                     category: string | null;
                 };
             } & {
@@ -35,14 +35,14 @@ export declare class EvidenceController {
                 yearsExperience: import("@prisma/client/runtime/library").Decimal | null;
             }) | null;
         } & {
+            url: string | null;
             id: string;
             createdAt: Date;
             userId: string;
-            userSkillId: string | null;
             type: import("@prisma/client").$Enums.EvidenceType;
+            userSkillId: string | null;
             title: string;
             description: string | null;
-            url: string | null;
             fileUrl: string | null;
             organization: string | null;
             startDate: Date | null;
@@ -82,8 +82,8 @@ export declare class EvidenceController {
         userSkill: ({
             skill: {
                 id: string;
-                name: string;
                 createdAt: Date;
+                name: string;
                 category: string | null;
             };
         } & {
@@ -97,14 +97,14 @@ export declare class EvidenceController {
             yearsExperience: import("@prisma/client/runtime/library").Decimal | null;
         }) | null;
     } & {
+        url: string | null;
         id: string;
         createdAt: Date;
         userId: string;
-        userSkillId: string | null;
         type: import("@prisma/client").$Enums.EvidenceType;
+        userSkillId: string | null;
         title: string;
         description: string | null;
-        url: string | null;
         fileUrl: string | null;
         organization: string | null;
         startDate: Date | null;
@@ -128,8 +128,8 @@ export declare class EvidenceController {
         userSkill: ({
             skill: {
                 id: string;
-                name: string;
                 createdAt: Date;
+                name: string;
                 category: string | null;
             };
         } & {
@@ -143,14 +143,14 @@ export declare class EvidenceController {
             yearsExperience: import("@prisma/client/runtime/library").Decimal | null;
         }) | null;
     } & {
+        url: string | null;
         id: string;
         createdAt: Date;
         userId: string;
-        userSkillId: string | null;
         type: import("@prisma/client").$Enums.EvidenceType;
+        userSkillId: string | null;
         title: string;
         description: string | null;
-        url: string | null;
         fileUrl: string | null;
         organization: string | null;
         startDate: Date | null;
@@ -174,8 +174,8 @@ export declare class EvidenceController {
         userSkill: ({
             skill: {
                 id: string;
-                name: string;
                 createdAt: Date;
+                name: string;
                 category: string | null;
             };
         } & {
@@ -189,14 +189,14 @@ export declare class EvidenceController {
             yearsExperience: import("@prisma/client/runtime/library").Decimal | null;
         }) | null;
     } & {
+        url: string | null;
         id: string;
         createdAt: Date;
         userId: string;
-        userSkillId: string | null;
         type: import("@prisma/client").$Enums.EvidenceType;
+        userSkillId: string | null;
         title: string;
         description: string | null;
-        url: string | null;
         fileUrl: string | null;
         organization: string | null;
         startDate: Date | null;

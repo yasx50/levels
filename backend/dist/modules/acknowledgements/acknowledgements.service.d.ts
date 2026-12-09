@@ -11,15 +11,21 @@ export declare class AcknowledgementsService {
     create(fromUserId: string, dto: CreateAcknowledgementDto): Promise<{
         message: string;
         acknowledgement: {
+            skill: {
+                id: string;
+                createdAt: Date;
+                name: string;
+                category: string | null;
+            };
             evidence: {
+                url: string | null;
                 id: string;
                 createdAt: Date;
                 userId: string;
-                userSkillId: string | null;
                 type: import("@prisma/client").$Enums.EvidenceType;
+                userSkillId: string | null;
                 title: string;
                 description: string | null;
-                url: string | null;
                 fileUrl: string | null;
                 organization: string | null;
                 startDate: Date | null;
@@ -28,12 +34,6 @@ export declare class AcknowledgementsService {
                 allowAcknowledgements: boolean;
                 verificationStatus: import("@prisma/client").$Enums.VerificationStatus;
             } | null;
-            skill: {
-                id: string;
-                name: string;
-                createdAt: Date;
-                category: string | null;
-            };
             fromUser: {
                 id: string;
                 name: string;
@@ -93,15 +93,21 @@ export declare class AcknowledgementsService {
         })[];
     }>;
     findReceived(userId: string): Promise<({
+        skill: {
+            id: string;
+            createdAt: Date;
+            name: string;
+            category: string | null;
+        };
         evidence: {
+            url: string | null;
             id: string;
             createdAt: Date;
             userId: string;
-            userSkillId: string | null;
             type: import("@prisma/client").$Enums.EvidenceType;
+            userSkillId: string | null;
             title: string;
             description: string | null;
-            url: string | null;
             fileUrl: string | null;
             organization: string | null;
             startDate: Date | null;
@@ -110,12 +116,6 @@ export declare class AcknowledgementsService {
             allowAcknowledgements: boolean;
             verificationStatus: import("@prisma/client").$Enums.VerificationStatus;
         } | null;
-        skill: {
-            id: string;
-            name: string;
-            createdAt: Date;
-            category: string | null;
-        };
     } & {
         id: string;
         createdAt: Date;
@@ -127,15 +127,21 @@ export declare class AcknowledgementsService {
         weight: Prisma.Decimal;
     })[]>;
     findGiven(userId: string): Promise<({
+        skill: {
+            id: string;
+            createdAt: Date;
+            name: string;
+            category: string | null;
+        };
         evidence: {
+            url: string | null;
             id: string;
             createdAt: Date;
             userId: string;
-            userSkillId: string | null;
             type: import("@prisma/client").$Enums.EvidenceType;
+            userSkillId: string | null;
             title: string;
             description: string | null;
-            url: string | null;
             fileUrl: string | null;
             organization: string | null;
             startDate: Date | null;
@@ -144,12 +150,6 @@ export declare class AcknowledgementsService {
             allowAcknowledgements: boolean;
             verificationStatus: import("@prisma/client").$Enums.VerificationStatus;
         } | null;
-        skill: {
-            id: string;
-            name: string;
-            createdAt: Date;
-            category: string | null;
-        };
     } & {
         id: string;
         createdAt: Date;

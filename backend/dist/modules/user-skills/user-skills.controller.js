@@ -11,6 +11,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 import { Body, Controller, Delete, Get, Param, Post, Req, UseGuards, } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, } from '@nestjs/swagger';
 import { UserSkillsService } from './user-skills.service.js';
 import { AssignSkillDto } from './dto/assign-skill.dto.js';
 import { BetterAuthGuard } from '../auth/better-auth.guard.js';
@@ -49,6 +50,16 @@ __decorate([
 __decorate([
     Get(':userId/:skillId'),
     UseGuards(BetterAuthGuard),
+    ApiBearerAuth(),
+    ApiOperation({
+        summary: 'Get a user-specific skill by owner ID and global skill ID',
+    }),
+    ApiParam({ name: 'userId', description: 'Owner user UUID' }),
+    ApiParam({ name: 'skillId', description: 'Global Skill UUID, not UserSkill ID' }),
+    ApiResponse({ status: 200, description: 'User skill and accessible evidence' }),
+    ApiResponse({ status: 401, description: 'Authentication required' }),
+    ApiResponse({ status: 403, description: 'Profile or evidence is not accessible' }),
+    ApiResponse({ status: 404, description: 'User or assigned skill not found' }),
     __param(0, Param('userId')),
     __param(1, Param('skillId')),
     __param(2, Req()),

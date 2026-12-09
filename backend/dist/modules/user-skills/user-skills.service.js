@@ -7,7 +7,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
-import { ConflictException, Injectable, NotFoundException, } from '@nestjs/common';
+import { ForbiddenException, ConflictException, Injectable, NotFoundException, } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 let UserSkillsService = class UserSkillsService {
     prisma;
@@ -61,38 +61,55 @@ let UserSkillsService = class UserSkillsService {
         });
     }
     async findUserSkill(userId, skillId, viewerId) {
-        const [user, userSkill] = await Promise.all([
-            this.prisma.user.findUnique({
-                where: { id: userId },
-                select: {
-                    id: true,
-                    name: true,
-                    userType: true,
-                    avatarUrl: true,
-                    role: true,
-                    field: true,
-                    profileVisibility: true,
-                    levelNumber: true,
-                },
-            }),
-            this.prisma.userSkill.findUnique({
-                where: {
-                    userId_skillId: { userId, skillId },
-                },
-                include: { skill: true },
-            }),
-        ]);
+        const user = await this.prisma.user.findUnique({
+            where: { id: userId },
+            select: {
+                id: true,
+                name: true,
+                userType: true,
+                avatarUrl: true,
+                role: true,
+                field: true,
+                profileVisibility: true,
+                levelNumber: true,
+            },
+        });
         if (!user)
             throw new NotFoundException('User not found');
+        const isOwner = userId === viewerId;
+        let isConnected = isOwner;
+        if (!isOwner && user.profileVisibility === 'PRIVATE') {
+            throw new ForbiddenException('This profile is private');
+        }
+        if (!isOwner && user.profileVisibility === 'CONNECTIONS_ONLY') {
+            isConnected = await this.areConnected(userId, viewerId);
+            if (!isConnected) {
+                throw new ForbiddenException('This profile is visible to connections only');
+            }
+        }
+        else if (!isOwner) {
+            isConnected = await this.areConnected(userId, viewerId);
+        }
+        const userSkill = await this.prisma.userSkill.findUnique({
+            where: {
+                userId_skillId: { userId, skillId },
+            },
+            include: { skill: true },
+        });
         if (!userSkill) {
             throw new NotFoundException('This skill is not assigned to the user');
         }
-        const canViewPrivate = userId === viewerId;
         const evidence = await this.prisma.evidence.findMany({
             where: {
                 userId,
                 userSkillId: userSkill.id,
-                ...(canViewPrivate ? {} : { visibility: 'PUBLIC' }),
+                ...(!isOwner
+                    ? {
+                        visibility: isConnected
+                            ? { in: ['PUBLIC', 'CONNECTIONS_ONLY'] }
+                            : 'PUBLIC',
+                    }
+                    : {}),
             },
             include: {
                 userSkill: { include: { skill: true } },
@@ -100,7 +117,13 @@ let UserSkillsService = class UserSkillsService {
             orderBy: { createdAt: 'desc' },
         });
         const acknowledgements = await this.prisma.acknowledgement.findMany({
-            where: { toUserId: userId, skillId },
+            where: {
+                toUserId: userId,
+                skillId,
+                ...(!isOwner
+                    ? { evidenceId: { in: evidence.map((item) => item.id) } }
+                    : {}),
+            },
             include: {
                 fromUser: {
                     select: {
@@ -149,6 +172,19 @@ let UserSkillsService = class UserSkillsService {
             },
             isOwnSkill: userId === viewerId,
         };
+    }
+    async areConnected(userId, viewerId) {
+        const connection = await this.prisma.connection.findFirst({
+            where: {
+                status: 'ACCEPTED',
+                OR: [
+                    { requesterId: userId, recipientId: viewerId },
+                    { requesterId: viewerId, recipientId: userId },
+                ],
+            },
+            select: { id: true },
+        });
+        return Boolean(connection);
     }
     async removeSkill(userId, skillId) {
         const assignment = await this.prisma.userSkill.findUnique({

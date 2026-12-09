@@ -12,22 +12,22 @@ export declare class UsersService {
     private readonly prisma;
     constructor(prisma: PrismaService);
     create(dto: CreateUserDto, image?: AvatarFile): Promise<{
-        id: string;
-        name: string;
         email: string | null;
+        id: string;
+        createdAt: Date;
+        name: string;
         phone: string | null;
         userType: import("@prisma/client").$Enums.UserType;
         avatarUrl: string | null;
-        createdAt: Date;
     }>;
     update(id: string, dto: UpdateUserDto, image?: AvatarFile): Promise<{
-        id: string;
-        name: string;
         email: string | null;
+        id: string;
+        createdAt: Date;
+        name: string;
         phone: string | null;
         userType: import("@prisma/client").$Enums.UserType;
         avatarUrl: string | null;
-        createdAt: Date;
     }>;
     getMyProfile(userId: string): Promise<{
         id: string;
@@ -63,8 +63,8 @@ export declare class UsersService {
             yearsExperience: number | null;
             skill: {
                 id: string;
-                name: string;
                 createdAt: Date;
+                name: string;
                 category: string | null;
             };
         }[];
@@ -84,8 +84,8 @@ export declare class UsersService {
             createdAt: Date;
             skill: {
                 id: string;
-                name: string;
                 createdAt: Date;
+                name: string;
                 category: string | null;
             } | null;
         }[];
@@ -124,8 +124,8 @@ export declare class UsersService {
             yearsExperience: number | null;
             skill: {
                 id: string;
-                name: string;
                 createdAt: Date;
+                name: string;
                 category: string | null;
             };
         }[];
@@ -145,39 +145,39 @@ export declare class UsersService {
             createdAt: Date;
             skill: {
                 id: string;
-                name: string;
                 createdAt: Date;
+                name: string;
                 category: string | null;
             } | null;
         }[];
     }>;
     updateMyBio(userId: string, dto: UpdateBioDto): Promise<{
         id: string;
+        updatedAt: Date;
         name: string;
         bio: string | null;
-        updatedAt: Date;
     }>;
     updateMyProfileVisibility(userId: string, profileVisibility: Visibility): Promise<{
         id: string;
-        profileVisibility: import("@prisma/client").$Enums.Visibility;
         updatedAt: Date;
+        profileVisibility: import("@prisma/client").$Enums.Visibility;
     }>;
     updateMyLocation(userId: string, dto: UpdateLocationDto): Promise<{
         id: string;
+        updatedAt: Date;
         location: string | null;
         locationVisible: boolean;
-        updatedAt: Date;
     }>;
     updateMyAvailability(userId: string, dto: UpdateAvailabilityDto): Promise<{
         id: string;
-        availability: string | null;
         updatedAt: Date;
+        availability: string | null;
     }>;
     updateMyProfessionalInfo(userId: string, dto: UpdateProfessionalInfoDto): Promise<{
         id: string;
+        updatedAt: Date;
         field: string | null;
         role: string | null;
-        updatedAt: Date;
     }>;
     private serializeCompleteProfile;
     findAll(): Prisma.PrismaPromise<{
@@ -186,16 +186,16 @@ export declare class UsersService {
             description: string | null;
         };
         id: string;
+        createdAt: Date;
         name: string;
-        userType: import("@prisma/client").$Enums.UserType;
         bio: string | null;
         field: string | null;
         role: string | null;
         location: string | null;
         locationVisible: boolean;
+        userType: import("@prisma/client").$Enums.UserType;
         avatarUrl: string | null;
         profileVisibility: import("@prisma/client").$Enums.Visibility;
-        createdAt: Date;
         levelNumber: number;
     }[]>;
     findPublicProfile(id: string, viewerId: string): Promise<{
@@ -234,8 +234,8 @@ export declare class UsersService {
             yearsExperience: number | null;
             skill: {
                 id: string;
-                name: string;
                 createdAt: Date;
+                name: string;
                 category: string | null;
             };
         }[];
@@ -255,8 +255,8 @@ export declare class UsersService {
             createdAt: Date;
             skill: {
                 id: string;
-                name: string;
                 createdAt: Date;
+                name: string;
                 category: string | null;
             } | null;
         }[];
@@ -272,8 +272,8 @@ export declare class UsersService {
             };
             skill: {
                 id: string;
-                name: string;
                 createdAt: Date;
+                name: string;
                 category: string | null;
             };
         }[];

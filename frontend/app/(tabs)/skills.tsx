@@ -560,7 +560,7 @@ export default function Skills() {
                   onPress={() =>
                     router.push({
                       pathname: '/skills/[skillId]',
-                      params: { skillId: skill.skillId },
+                      params: { skillId: skill.skillId, userId: user?.id ?? '' },
                     })
                   }
                 >

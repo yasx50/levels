@@ -9,6 +9,12 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+} from '@nestjs/swagger';
 import { UserSkillsService } from './user-skills.service.js';
 import { AssignSkillDto } from './dto/assign-skill.dto.js';
 import { BetterAuthGuard } from '../auth/better-auth.guard.js';
@@ -32,6 +38,16 @@ export class UserSkillsController {
 
   @Get(':userId/:skillId')
   @UseGuards(BetterAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Get a user-specific skill by owner ID and global skill ID',
+  })
+  @ApiParam({ name: 'userId', description: 'Owner user UUID' })
+  @ApiParam({ name: 'skillId', description: 'Global Skill UUID, not UserSkill ID' })
+  @ApiResponse({ status: 200, description: 'User skill and accessible evidence' })
+  @ApiResponse({ status: 401, description: 'Authentication required' })
+  @ApiResponse({ status: 403, description: 'Profile or evidence is not accessible' })
+  @ApiResponse({ status: 404, description: 'User or assigned skill not found' })
   findUserSkill(
     @Param('userId') userId: string,
     @Param('skillId') skillId: string,

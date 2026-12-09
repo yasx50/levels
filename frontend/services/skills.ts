@@ -62,6 +62,8 @@ type ApiUserSkillDetail = {
     organization: string | null;
     url: string | null;
     fileUrl: string | null;
+    visibility: string;
+    verificationStatus: string;
     dateAdded: string;
   }>;
   acknowledgements: Array<{
@@ -187,6 +189,8 @@ export const skillsService: SkillsService = {
       dateAdded: item.dateAdded,
       type: item.type,
       source: item.organization ?? undefined,
+      verificationStatus: item.verificationStatus,
+      visibility: item.visibility,
     }));
     const people: SkillRecognition[] = detail.acknowledgements.map((item) => ({
       id: item.fromUser.id,
@@ -199,6 +203,13 @@ export const skillsService: SkillsService = {
     return {
       ...base,
       isOwnSkill: detail.isOwnSkill,
+      status: detail.userSkill.status,
+      owner: {
+        id: detail.user.id,
+        name: detail.user.name,
+        avatarUrl: detail.user.avatarUrl,
+        designation: detail.user.role ?? detail.user.field,
+      },
       evidence,
       people,
       statistics: {

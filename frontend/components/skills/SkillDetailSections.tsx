@@ -18,7 +18,9 @@ type OverviewProps = {
 };
 
 function formatDate(date: string) {
-  const parsed = new Date(`${date}T00:00:00`);
+  const parsed = new Date(
+    /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T00:00:00` : date,
+  );
   return Number.isNaN(parsed.getTime())
     ? date
     : parsed.toLocaleDateString(undefined, {
@@ -219,6 +221,16 @@ function EvidenceCard({ item, onPress }: EvidenceCardProps) {
       <View style={styles.evidenceMetadata}>
         <Text style={styles.evidenceType}>{item.type}</Text>
         {item.source ? <Text style={styles.evidenceSource}>{item.source}</Text> : null}
+        {item.verificationStatus ? (
+          <Text style={styles.evidenceSource}>
+            {item.verificationStatus.toLowerCase().replace(/_/g, ' ')}
+          </Text>
+        ) : null}
+        {item.visibility ? (
+          <Text style={styles.evidenceSource}>
+            {item.visibility.toLowerCase().replace(/_/g, ' ')}
+          </Text>
+        ) : null}
       </View>
     </Pressable>
   );

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -22,6 +22,7 @@ import {
   useUserSkillDetail,
 } from '@/hooks/useSkills';
 import { useAuth } from '@/context/AuthContext';
+import { ApiError } from '@/services/api';
 
 const TABS = ['Overview', 'Evidence', 'People'] as const;
 type DetailTab = (typeof TABS)[number];
@@ -39,9 +40,40 @@ export default function SkillDetail() {
 
   const skillQuery = useUserSkillDetail(userId, skillId);
   const skill = skillQuery.data;
+  const hasValidParams = Boolean(userId && skillId);
   const evidence = skill?.evidence ?? [];
   const people = skill?.people ?? [];
   const isRefreshing = skillQuery.isRefetching;
+  const errorStatus =
+    skillQuery.error instanceof ApiError ? skillQuery.error.status : null;
+  const errorTitle =
+    errorStatus === 401
+      ? 'Your session has expired'
+      : errorStatus === 403
+        ? 'This skill is not accessible'
+        : errorStatus === 404
+          ? 'Skill not found'
+          : errorStatus !== null && errorStatus >= 500
+            ? 'The server could not load this skill'
+            : 'Could not load this skill';
+  const errorDescription =
+    errorStatus === 401
+      ? 'Sign in again to view this skill.'
+      : errorStatus === 403
+        ? 'The owner profile or evidence is not available to your account.'
+        : errorStatus === 404
+          ? 'This skill is not assigned to the selected profile.'
+          : skillQuery.error instanceof Error
+            ? skillQuery.error.message
+            : 'Check your connection and try again.';
+  const canRetry =
+    errorStatus === null || errorStatus === 429 || errorStatus >= 500;
+
+  useEffect(() => {
+    if (__DEV__ && skillQuery.error) {
+      console.warn('Skill detail request failed', { status: errorStatus });
+    }
+  }, [errorStatus, skillQuery.error]);
 
   const refresh = () => {
     void Promise.all([
@@ -84,21 +116,53 @@ export default function SkillDetail() {
           <View style={styles.topBarSpacer} />
         </View>
 
-        {skillQuery.isPending && (
+        {!hasValidParams ? (
           <View style={styles.statePanel}>
-            <ActivityIndicator color={AuthColors.primary} />
+            <Ionicons color={AuthColors.primary} name="alert-circle-outline" size={24} />
+            <Text style={styles.stateTitle}>Skill link unavailable</Text>
+            <Text style={styles.stateText}>
+              This link is missing the profile or skill identifier. Return to the profile and open the skill again.
+            </Text>
+          </View>
+        ) : null}
+
+        {hasValidParams && skillQuery.isPending ? (
+          <View style={styles.skeletonPanel}>
+            <View style={styles.skeletonIcon} />
+            <View style={styles.skeletonTitle} />
+            <View style={styles.skeletonLine} />
+            <View style={styles.skeletonStats} />
             <Text style={styles.stateText}>Loading skill details...</Text>
+          </View>
+        ) : null}
+
+        {hasValidParams && skillQuery.error && (
+          <View style={styles.statePanel}>
+            <Ionicons
+              color={AuthColors.primary}
+              name={errorStatus === 404 ? 'search-outline' : 'cloud-offline-outline'}
+              size={24}
+            />
+            <Text style={styles.stateTitle}>{errorTitle}</Text>
+            <Text style={styles.stateText}>{errorDescription}</Text>
+            {canRetry ? (
+              <Pressable
+                accessibilityRole="button"
+                style={styles.retryButton}
+                onPress={() => void skillQuery.refetch()}
+              >
+                <Text style={styles.retryText}>Try again</Text>
+              </Pressable>
+            ) : null}
           </View>
         )}
 
-        {skillQuery.error && (
+        {hasValidParams && !skillQuery.isPending && !skillQuery.error && !skill && (
           <View style={styles.statePanel}>
-            <Ionicons color={AuthColors.primary} name="cloud-offline-outline" size={24} />
-            <Text style={styles.stateTitle}>We couldn&apos;t load this skill</Text>
+            <Ionicons color={AuthColors.primary} name="alert-circle-outline" size={24} />
+            <Text style={styles.stateTitle}>Skill details unavailable</Text>
             <Text style={styles.stateText}>
-              {skillQuery.error instanceof Error
-                ? skillQuery.error.message
-                : 'Something went wrong. Please try again.'}
+              The server returned no details for this skill. Try loading it again.
             </Text>
             <Pressable
               accessibilityRole="button"
@@ -107,14 +171,6 @@ export default function SkillDetail() {
             >
               <Text style={styles.retryText}>Try again</Text>
             </Pressable>
-          </View>
-        )}
-
-        {!skillQuery.isPending && !skillQuery.error && !skill && (
-          <View style={styles.statePanel}>
-            <Ionicons color={AuthColors.secondary} name="search-outline" size={24} />
-            <Text style={styles.stateTitle}>Skill not found</Text>
-            <Text style={styles.stateText}>This skill may have been removed.</Text>
           </View>
         )}
 
@@ -128,16 +184,31 @@ export default function SkillDetail() {
                 <Text style={styles.skillName}>{skill.name}</Text>
                 <Text style={styles.category}>{skill.category}</Text>
               </View>
-              <Text style={styles.tagline}>{skill.description}</Text>
+              {skill.isOwnSkill === false && skill.owner ? (
+                <Text style={styles.ownerText}>
+                  {skill.owner.name}
+                  {skill.owner.designation ? ` · ${skill.owner.designation}` : ''}
+                </Text>
+              ) : null}
+              {skill.description ? (
+                <Text style={styles.tagline}>{skill.description}</Text>
+              ) : null}
 
               <View style={styles.metaRow}>
+                {skill.status ? (
+                  <View style={styles.metaItem}>
+                    <Ionicons color={AuthColors.secondary} name="ribbon-outline" size={15} />
+                    <Text style={styles.metaText}>
+                      {skill.status.toLowerCase().replace(/_/g, ' ')}
+                    </Text>
+                  </View>
+                ) : null}
                 <View style={styles.metaItem}>
                   <Ionicons color={AuthColors.secondary} name="time-outline" size={15} />
                   <Text style={styles.metaText}>
-                    {skill.experienceYears > 0 ? `${skill.experienceYears} yr` : ''}
-                    {skill.experienceYears > 0 && skill.experienceMonths > 0 ? ' ' : ''}
-                    {skill.experienceMonths > 0 ? `${skill.experienceMonths} mo` : ''}
-                    {skill.experienceYears === 0 && skill.experienceMonths === 0 ? 'New skill' : ''}
+                    {skill.statistics.experienceYears === null
+                      ? 'Experience not provided'
+                      : `${skill.experienceYears} yr${skill.experienceMonths > 0 ? ` ${skill.experienceMonths} mo` : ''}`}
                   </Text>
                 </View>
                 <View style={styles.metaItem}>
@@ -293,6 +364,41 @@ const styles = StyleSheet.create({
     marginTop: 16,
     padding: 22,
   },
+  skeletonPanel: {
+    backgroundColor: AuthColors.card,
+    borderColor: AuthColors.border,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginTop: 16,
+    padding: 22,
+  },
+  skeletonIcon: {
+    backgroundColor: '#ECE8DF',
+    borderRadius: 13,
+    height: 48,
+    width: 48,
+  },
+  skeletonTitle: {
+    backgroundColor: '#ECE8DF',
+    borderRadius: 6,
+    height: 22,
+    marginTop: 14,
+    width: '62%',
+  },
+  skeletonLine: {
+    backgroundColor: '#ECE8DF',
+    borderRadius: 6,
+    height: 13,
+    marginTop: 9,
+    width: '38%',
+  },
+  skeletonStats: {
+    backgroundColor: '#ECE8DF',
+    borderRadius: 8,
+    height: 60,
+    marginTop: 20,
+    width: '100%',
+  },
   stateTitle: {
     color: AuthColors.text,
     fontSize: 14,
@@ -320,7 +426,6 @@ const styles = StyleSheet.create({
     color: AuthColors.primary,
     fontSize: 11,
     fontWeight: '700',
-    marginTop: 8,
   },
   skillHeader: {
     backgroundColor: AuthColors.card,
@@ -371,6 +476,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     marginTop: 4,
+  },
+  ownerText: {
+    color: AuthColors.secondary,
+    fontSize: 10,
+    marginTop: 7,
   },
   proficiencyBadge: {
     backgroundColor: '#F4F2EC',

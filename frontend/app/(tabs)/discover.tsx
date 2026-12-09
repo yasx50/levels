@@ -43,6 +43,7 @@ export default function Discover() {
   const evidenceQuery = useDiscoverEvidence();
   const [activeTab, setActiveTab] = useState<DiscoverTab>('people');
   const [search, setSearch] = useState('');
+  const [skillDetailNotice, setSkillDetailNotice] = useState<string | null>(null);
 
   const normalizedSearch = search.trim().toLowerCase();
   const people = useMemo(() => {
@@ -106,6 +107,37 @@ export default function Discover() {
         : activeTab === 'projects'
           ? projects.length
           : evidence.length;
+
+  const openSuggestedSkill = (skillName: string) => {
+    const ownerSkill = discovery.data?.people
+      .flatMap((person) =>
+        (person.skillDetails ?? [])
+          .filter(
+            (detail) =>
+              detail.name.trim().toLowerCase() === skillName.trim().toLowerCase(),
+          )
+          .map((detail) => ({
+            userId: person.id,
+            skillId: detail.id,
+          })),
+      )[0];
+
+    if (!ownerSkill) {
+      setSkillDetailNotice(
+        `No member profile with ${skillName} is available to view right now.`,
+      );
+      return;
+    }
+
+    setSkillDetailNotice(null);
+    router.push({
+      pathname: '/skills/[skillId]',
+      params: {
+        skillId: ownerSkill.skillId,
+        userId: ownerSkill.userId,
+      },
+    });
+  };
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
@@ -260,17 +292,15 @@ export default function Discover() {
                     <SkillDiscoveryCard
                       key={skill.id}
                       skill={skill}
-                      onPress={() =>
-                        router.push({
-                          pathname: '/skills/[skillId]',
-                          params: { skillId: skill.id },
-                        })
-                      }
+                      onPress={() => openSuggestedSkill(skill.name)}
                     />
                   ))
                 ) : (
                   <EmptyState query={search} />
                 )}
+                {skillDetailNotice ? (
+                  <Text style={styles.skillDetailNotice}>{skillDetailNotice}</Text>
+                ) : null}
               </>
             ) : null}
 
@@ -655,6 +685,13 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 17,
     marginTop: 6,
+    textAlign: 'center',
+  },
+  skillDetailNotice: {
+    color: AuthColors.secondary,
+    fontSize: 11,
+    lineHeight: 16,
+    marginBottom: 10,
     textAlign: 'center',
   },
 });

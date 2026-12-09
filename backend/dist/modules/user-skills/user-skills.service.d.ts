@@ -100,6 +100,7 @@ export declare class UserSkillsService {
         };
         isOwnSkill: boolean;
     }>;
+    private areConnected;
     removeSkill(userId: string, skillId: string): Promise<{
         id: string;
         createdAt: Date;

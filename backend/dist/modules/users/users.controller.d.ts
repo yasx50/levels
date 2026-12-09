@@ -46,8 +46,8 @@ export declare class UsersController {
             yearsExperience: number | null;
             skill: {
                 id: string;
-                name: string;
                 createdAt: Date;
+                name: string;
                 category: string | null;
             };
         }[];
@@ -67,8 +67,8 @@ export declare class UsersController {
             createdAt: Date;
             skill: {
                 id: string;
-                name: string;
                 createdAt: Date;
+                name: string;
                 category: string | null;
             } | null;
         }[];
@@ -107,8 +107,8 @@ export declare class UsersController {
             yearsExperience: number | null;
             skill: {
                 id: string;
-                name: string;
                 createdAt: Date;
+                name: string;
                 category: string | null;
             };
         }[];
@@ -128,48 +128,48 @@ export declare class UsersController {
             createdAt: Date;
             skill: {
                 id: string;
-                name: string;
                 createdAt: Date;
+                name: string;
                 category: string | null;
             } | null;
         }[];
     }>;
     updateMyBio(request: AuthenticatedRequest, dto: UpdateBioDto): Promise<{
         id: string;
+        updatedAt: Date;
         name: string;
         bio: string | null;
-        updatedAt: Date;
     }>;
     updateMyProfileVisibility(request: AuthenticatedRequest, dto: UpdateProfileVisibilityDto): Promise<{
         id: string;
-        profileVisibility: import("@prisma/client").$Enums.Visibility;
         updatedAt: Date;
+        profileVisibility: import("@prisma/client").$Enums.Visibility;
     }>;
     updateMyLocation(request: AuthenticatedRequest, dto: UpdateLocationDto): Promise<{
         id: string;
+        updatedAt: Date;
         location: string | null;
         locationVisible: boolean;
-        updatedAt: Date;
     }>;
     updateMyAvailability(request: AuthenticatedRequest, dto: UpdateAvailabilityDto): Promise<{
         id: string;
-        availability: string | null;
         updatedAt: Date;
+        availability: string | null;
     }>;
     updateMyProfessionalInfo(request: AuthenticatedRequest, dto: UpdateProfessionalInfoDto): Promise<{
         id: string;
+        updatedAt: Date;
         field: string | null;
         role: string | null;
-        updatedAt: Date;
     }>;
     create(createUserDto: CreateUserDto, image?: AvatarFile): Promise<{
-        id: string;
-        name: string;
         email: string | null;
+        id: string;
+        createdAt: Date;
+        name: string;
         phone: string | null;
         userType: import("@prisma/client").$Enums.UserType;
         avatarUrl: string | null;
-        createdAt: Date;
     }>;
     findAll(): import("@prisma/client").Prisma.PrismaPromise<{
         level: {
@@ -177,16 +177,16 @@ export declare class UsersController {
             description: string | null;
         };
         id: string;
+        createdAt: Date;
         name: string;
-        userType: import("@prisma/client").$Enums.UserType;
         bio: string | null;
         field: string | null;
         role: string | null;
         location: string | null;
         locationVisible: boolean;
+        userType: import("@prisma/client").$Enums.UserType;
         avatarUrl: string | null;
         profileVisibility: import("@prisma/client").$Enums.Visibility;
-        createdAt: Date;
         levelNumber: number;
     }[]>;
     findPublicProfile(id: string, request: AuthenticatedRequest): Promise<{
@@ -225,8 +225,8 @@ export declare class UsersController {
             yearsExperience: number | null;
             skill: {
                 id: string;
-                name: string;
                 createdAt: Date;
+                name: string;
                 category: string | null;
             };
         }[];
@@ -246,8 +246,8 @@ export declare class UsersController {
             createdAt: Date;
             skill: {
                 id: string;
-                name: string;
                 createdAt: Date;
+                name: string;
                 category: string | null;
             } | null;
         }[];
@@ -263,8 +263,8 @@ export declare class UsersController {
             };
             skill: {
                 id: string;
-                name: string;
                 createdAt: Date;
+                name: string;
                 category: string | null;
             };
         }[];
@@ -316,8 +316,8 @@ export declare class UsersController {
             yearsExperience: number | null;
             skill: {
                 id: string;
-                name: string;
                 createdAt: Date;
+                name: string;
                 category: string | null;
             };
         }[];
@@ -337,8 +337,8 @@ export declare class UsersController {
             createdAt: Date;
             skill: {
                 id: string;
-                name: string;
                 createdAt: Date;
+                name: string;
                 category: string | null;
             } | null;
         }[];
@@ -354,8 +354,8 @@ export declare class UsersController {
             };
             skill: {
                 id: string;
-                name: string;
                 createdAt: Date;
+                name: string;
                 category: string | null;
             };
         }[];
@@ -372,12 +372,12 @@ export declare class UsersController {
         };
     }>;
     update(id: string, updateUserDto: UpdateUserDto, image?: AvatarFile): Promise<{
-        id: string;
-        name: string;
         email: string | null;
+        id: string;
+        createdAt: Date;
+        name: string;
         phone: string | null;
         userType: import("@prisma/client").$Enums.UserType;
         avatarUrl: string | null;
-        createdAt: Date;
     }>;
 }
