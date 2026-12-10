@@ -15,6 +15,7 @@ ConnectionsModule = __decorate([
         imports: [AuthModule],
         controllers: [ConnectionsController],
         providers: [ConnectionsService],
+        exports: [ConnectionsService],
     })
 ], ConnectionsModule);
 export { ConnectionsModule };

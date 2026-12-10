@@ -2,6 +2,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 export declare class ConnectionsService {
     private readonly prisma;
     constructor(prisma: PrismaService);
+    assertCanCommunicate(firstUserId: string, secondUserId: string): Promise<void>;
     getReceivedRequests(userId: string): Promise<{
         success: boolean;
         message: string;

@@ -7,5 +7,6 @@ import { ConnectionsService } from './connections.service.js';
   imports: [AuthModule],
   controllers: [ConnectionsController],
   providers: [ConnectionsService],
+  exports: [ConnectionsService],
 })
 export class ConnectionsModule {}

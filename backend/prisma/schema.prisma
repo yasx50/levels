@@ -291,6 +291,7 @@ model Conversation {
   id        String   @id @default(uuid())
   userAId   String
   userBId   String
+  pairKey   String   @unique
   createdAt DateTime @default(now())
 
   userA    User      @relation("ConvUserA", fields: [userAId], references: [id], onDelete: Cascade)
@@ -314,7 +315,7 @@ model Message {
   sharedProfile User?               @relation("MessageSharedProfile", fields: [sharedProfileId], references: [id], onDelete: SetNull)
   attachments   MessageAttachment[]
 
-  @@index([conversationId, sentAt])
+  @@index([conversationId, sentAt, id])
 }
 
 model MessageAttachment {

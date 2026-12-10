@@ -37,6 +37,25 @@ let ConnectionsService = class ConnectionsService {
     constructor(prisma) {
         this.prisma = prisma;
     }
+    async assertCanCommunicate(firstUserId, secondUserId) {
+        if (firstUserId === secondUserId) {
+            throw new BadRequestException('You cannot communicate with yourself');
+        }
+        const pairKey = [firstUserId, secondUserId].sort().join(':');
+        const connection = await this.prisma.connection.findUnique({
+            where: { pairKey },
+            select: { status: true },
+        });
+        if (!connection) {
+            throw new ForbiddenException('Messaging requires an accepted connection');
+        }
+        if (connection.status === ConnectionStatus.BLOCKED) {
+            throw new ForbiddenException('This user is blocked');
+        }
+        if (connection.status !== ConnectionStatus.ACCEPTED) {
+            throw new ForbiddenException('Messaging requires an accepted connection');
+        }
+    }
     async getReceivedRequests(userId) {
         const requests = await this.prisma.connection.findMany({
             where: { recipientId: userId, status: ConnectionStatus.PENDING },

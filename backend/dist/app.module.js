@@ -21,6 +21,8 @@ import { DiscoveryModule } from './modules/discovery/discovery.module.js';
 import { ConnectionsModule } from './modules/connections/connections.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { UploadsModule } from './modules/uploads/uploads.module.js';
+import { ConversationsModule } from './modules/conversations/conversations.module.js';
+import { MessagesModule } from './modules/messages/messages.module.js';
 let AppModule = class AppModule {
 };
 AppModule = __decorate([
@@ -43,6 +45,8 @@ AppModule = __decorate([
             ConnectionsModule,
             NotificationsModule,
             UploadsModule,
+            ConversationsModule,
+            MessagesModule,
         ],
         controllers: [AppController],
         providers: [AppService],

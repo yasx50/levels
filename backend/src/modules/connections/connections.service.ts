@@ -43,6 +43,33 @@ const responseConnectionSelect = {
 export class ConnectionsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  async assertCanCommunicate(
+    firstUserId: string,
+    secondUserId: string,
+  ): Promise<void> {
+    if (firstUserId === secondUserId) {
+      throw new BadRequestException('You cannot communicate with yourself');
+    }
+
+    const pairKey = [firstUserId, secondUserId].sort().join(':');
+    const connection = await this.prisma.connection.findUnique({
+      where: { pairKey },
+      select: { status: true },
+    });
+
+    if (!connection) {
+      throw new ForbiddenException('Messaging requires an accepted connection');
+    }
+
+    if (connection.status === ConnectionStatus.BLOCKED) {
+      throw new ForbiddenException('This user is blocked');
+    }
+
+    if (connection.status !== ConnectionStatus.ACCEPTED) {
+      throw new ForbiddenException('Messaging requires an accepted connection');
+    }
+  }
+
   async getReceivedRequests(userId: string) {
     const requests = await this.prisma.connection.findMany({
       where: { recipientId: userId, status: ConnectionStatus.PENDING },
@@ -133,9 +160,7 @@ export class ConnectionsService {
       });
 
       if (updated.count !== 1) {
-        throw new ConflictException(
-          'Connection request is no longer pending',
-        );
+        throw new ConflictException('Connection request is no longer pending');
       }
 
       const acceptedRequest = await transaction.connection.findUniqueOrThrow({
