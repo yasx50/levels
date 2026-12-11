@@ -40,6 +40,41 @@ deploying the API. Uploaded attachments use Cloudinary's authenticated delivery
 type; the API issues expiring download URLs only after checking evidence
 visibility. Supported files are PDF, JPEG, PNG, and WebP up to 10 MB.
 
+## Real-time messaging
+
+The Socket.IO gateway shares the API origin and authenticates a connection
+using the Better Auth session cookie or the existing bearer token. For a bearer
+session, provide the token as Socket.IO handshake auth data; never send a
+`userId` as proof of identity:
+
+```ts
+io(API_ORIGIN, {
+  withCredentials: true,
+  auth: { token: betterAuthBearerToken },
+});
+```
+
+Conversation events use `{ conversationId }` for
+`conversation:join`, `conversation:leave`, `typing:start`, and `typing:stop`.
+`message:send` accepts `{ conversationId, clientMessageId, content?,
+sharedProfileId? }`; `clientMessageId` must be a UUID and is used as the
+persisted message ID so retries are idempotent without a schema migration.
+Reusing it with different content is rejected. `message:new` is broadcast
+after persistence and `message:ack` confirms the persisted ID and timestamp.
+`message:read` accepts
+`{ conversationId, messageIds }`; the sender receives
+`message:read:ack`. Typing updates use `typing:update` with the conversation,
+user ID, and typing state. `presence:query` accepts `{ userIds }` and returns
+`presence:status`; presence is limited to accepted connections whose profiles
+are not private. Socket failures use `message:error` with a stable error code.
+
+Set `REALTIME_CORS_ORIGINS` to a comma-separated allowlist of browser origins.
+Heartbeat, payload, session revalidation, typing expiry, message length, and
+per-user event limits can be adjusted with the `REALTIME_*` variables in
+`.env.example`. The current presence and rate-limit registries are in-memory
+and only provide consistent behavior with one backend instance; a multi-instance
+deployment needs shared presence/rate-limit storage and a Socket.IO adapter.
+
 ## Compile and run the project
 
 ```bash

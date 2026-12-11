@@ -5,11 +5,13 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 
 import { AppModule } from './app.module.js';
+import { RealtimeIoAdapter } from './realtime/realtime-io.adapter.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
 
+  app.useWebSocketAdapter(new RealtimeIoAdapter(app, config));
   app.use(helmet());
   app.enableCors({
     origin: ['http://localhost:8081',"http://192.168.0.101:8081"], // Expo web frontend

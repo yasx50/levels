@@ -19,6 +19,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { UploadsModule } from './modules/uploads/uploads.module.js';
 import { ConversationsModule } from './modules/conversations/conversations.module.js';
 import { MessagesModule } from './modules/messages/messages.module.js';
+import { RealtimeModule } from './realtime/realtime.module.js';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { MessagesModule } from './modules/messages/messages.module.js';
     UploadsModule,
     ConversationsModule,
     MessagesModule,
+    RealtimeModule,
   ],
   controllers: [AppController],
   providers: [AppService],
