@@ -29,17 +29,17 @@ async function bootstrap() {
   );
 
     const swagger = new DocumentBuilder()
-    .setTitle('Skill Evolution Network API')
-    .setVersion('0.1')
-    .addBearerAuth()
-    .build();
+  .setTitle('Skill Evolution Network API')
+  .setDescription('Complete SEN Backend API Documentation')
+  .setVersion('0.1')
+  .addBearerAuth()
+  .build();
 
-  const document = SwaggerModule.createDocument(app, swagger);
+const document = SwaggerModule.createDocument(app, swagger);
 
-  SwaggerModule.setup('docs', app, document, {
-    jsonDocumentUrl: 'docs-json',
-  });
-
-  await app.listen(config.get<number>('app.port')!);
+SwaggerModule.setup('docs', app, document, {
+  useGlobalPrefix: true,
+});
+  await app.listen(config.get<number>('app.port')!);  
 }
 bootstrap();

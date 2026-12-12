@@ -1,0 +1,1 @@
+{"version":3,"file":"presence-query.dto.js","sourceRoot":"","sources":["../../../src/realtime/dto/presence-query.dto.ts"],"names":[],"mappings":";;;;;;;;;AAAA,OAAO,EAAE,YAAY,EAAE,OAAO,EAAE,MAAM,EAAE,MAAM,iBAAiB,CAAC;AAEhE,MAAM,OAAO,gBAAgB;IAI3B,OAAO,CAAY;CACpB;AADC;IAHC,OAAO,EAAE;IACT,YAAY,CAAC,GAAG,CAAC;IACjB,MAAM,CAAC,SAAS,EAAE,EAAE,IAAI,EAAE,IAAI,EAAE,CAAC;;iDACf"}

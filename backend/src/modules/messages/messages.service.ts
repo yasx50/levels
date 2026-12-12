@@ -2,14 +2,29 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
+  Logger,
   NotFoundException,
+  OnModuleDestroy,
+  OnModuleInit,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Prisma, Visibility } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ConnectionsService } from '../connections/connections.service.js';
 import { GetMessagesDto } from './dto/get-messages.dto.js';
 import { SendMessageDto } from './dto/send-message.dto.js';
+import {
+  deleteChatImage,
+  getChatImageAccessUrl,
+  MAX_CHAT_IMAGES,
+  type ChatImageUploadFile,
+  uploadChatImage,
+  validateChatImageFile,
+} from '../../utils/cloudinary/cloudinary.utility.js';
 
 const messageSelect = {
   id: true,
@@ -40,16 +55,44 @@ const messageSelect = {
       id: true,
       fileUrl: true,
       fileType: true,
+      publicId: true,
+      fileName: true,
+      fileSize: true,
+      createdAt: true,
     },
   },
 } satisfies Prisma.MessageSelect;
 
 @Injectable()
-export class MessagesService {
+export class MessagesService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(MessagesService.name);
+  private readonly uploadAttempts = new Map<
+    string,
+    { windowStart: number; count: number }
+  >();
+  private uploadRateLimitOperations = 0;
+  private cleanupTimer?: NodeJS.Timeout;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly connections: ConnectionsService,
+    private readonly events: EventEmitter2,
   ) {}
+
+  onModuleInit() {
+    void this.cleanupExpiredChatImages();
+    this.cleanupTimer = setInterval(
+      () => void this.cleanupExpiredChatImages(),
+      60 * 60 * 1000,
+    );
+    this.cleanupTimer.unref();
+  }
+
+  onModuleDestroy() {
+    if (this.cleanupTimer) {
+      clearInterval(this.cleanupTimer);
+    }
+  }
 
   async sendMessage(
     authenticatedUserId: string,
@@ -59,15 +102,22 @@ export class MessagesService {
   ) {
     const content =
       typeof dto.content === 'string' ? dto.content.trim() : undefined;
+    const attachmentIds = dto.attachmentIds ?? [];
 
-    if (!content && !dto.sharedProfileId) {
+    if (!content && !dto.sharedProfileId && attachmentIds.length === 0) {
       throw new BadRequestException(
-        'Message content or a shared profile is required',
+        'Message content, an image, or a shared profile is required',
       );
     }
 
     if (content && content.length > 5000) {
       throw new BadRequestException('Message is too long');
+    }
+    if (
+      attachmentIds.length > MAX_CHAT_IMAGES ||
+      new Set(attachmentIds).size !== attachmentIds.length
+    ) {
+      throw new BadRequestException('Invalid image attachments');
     }
 
     const conversation = await this.prisma.conversation.findUnique({
@@ -103,23 +153,79 @@ export class MessagesService {
       }
     }
 
-    let message;
+    let message: Prisma.MessageGetPayload<{ select: typeof messageSelect }>;
+    let created = false;
     try {
-      message = await this.prisma.message.create({
-        data: {
-          ...(clientMessageId ? { id: clientMessageId } : {}),
-          conversationId,
-          senderId: authenticatedUserId,
-          content: content || null,
-          sharedProfileId: dto.sharedProfileId ?? null,
-        },
-        select: messageSelect,
+      message = await this.prisma.$transaction(async (transaction) => {
+        if (attachmentIds.length > 0) {
+          const eligibleAttachments =
+            await transaction.messageAttachment.findMany({
+              where: {
+                id: { in: attachmentIds },
+                conversationId,
+                uploadedById: authenticatedUserId,
+                messageId: null,
+                cleanupToken: null,
+                createdAt: { gte: this.getUploadExpiryCutoff() },
+              },
+              select: { id: true },
+            });
+          if (eligibleAttachments.length !== attachmentIds.length) {
+            throw new BadRequestException(
+              'One or more image attachments are unavailable',
+            );
+          }
+        }
+
+        const createdMessage = await transaction.message.create({
+          data: {
+            ...(clientMessageId ? { id: clientMessageId } : {}),
+            conversationId,
+            senderId: authenticatedUserId,
+            content: content || null,
+            sharedProfileId: dto.sharedProfileId ?? null,
+          },
+          select: messageSelect,
+        });
+
+        if (attachmentIds.length === 0) {
+          return createdMessage;
+        }
+
+        const linkedAttachments =
+          await transaction.messageAttachment.updateMany({
+            where: {
+              id: { in: attachmentIds },
+              conversationId,
+              uploadedById: authenticatedUserId,
+              messageId: null,
+              cleanupToken: null,
+            },
+            data: { messageId: createdMessage.id },
+          });
+        if (linkedAttachments.count !== attachmentIds.length) {
+          throw new ConflictException(
+            'One or more image attachments are no longer available',
+          );
+        }
+
+        const savedMessage = await transaction.message.findUnique({
+          where: { id: createdMessage.id },
+          select: messageSelect,
+        });
+        if (!savedMessage) {
+          throw new NotFoundException('The message could not be retrieved');
+        }
+        return savedMessage;
       });
+      created = true;
     } catch (error) {
+      const isDuplicateClientId =
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002';
       if (
         !clientMessageId ||
-        !(error instanceof Prisma.PrismaClientKnownRequestError) ||
-        error.code !== 'P2002'
+        (!isDuplicateClientId && attachmentIds.length === 0)
       ) {
         throw error;
       }
@@ -129,24 +235,156 @@ export class MessagesService {
         select: messageSelect,
       });
       if (
-        !existing ||
-        existing.senderId !== authenticatedUserId ||
-        existing.conversationId !== conversationId ||
-        existing.content !== (content || null) ||
-        existing.sharedProfileId !== (dto.sharedProfileId ?? null)
+        existing &&
+        this.matchesMessageRetry(existing, {
+          authenticatedUserId,
+          conversationId,
+          content: content || null,
+          sharedProfileId: dto.sharedProfileId ?? null,
+          attachmentIds,
+        })
       ) {
+        message = existing;
+      } else if (isDuplicateClientId) {
         throw new ConflictException(
           'This client message ID has already been used',
         );
+      } else {
+        throw error;
       }
-      message = existing;
+    }
+
+    const serialized = this.serializeMessage(message);
+    if (created) {
+      this.events.emit('message.created', serialized);
     }
 
     return {
       success: true,
       message: 'Message sent successfully',
-      data: this.serializeMessage(message),
+      data: serialized,
     };
+  }
+
+  async uploadAttachments(
+    authenticatedUserId: string,
+    conversationId: string,
+    files: ChatImageUploadFile[],
+  ) {
+    if (!files?.length) {
+      throw new BadRequestException('At least one image is required');
+    }
+    if (files.length > MAX_CHAT_IMAGES) {
+      throw new BadRequestException(
+        `A message can contain at most ${MAX_CHAT_IMAGES} images`,
+      );
+    }
+    files.forEach(validateChatImageFile);
+
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: { id: true, userAId: true, userBId: true },
+    });
+    if (!conversation) {
+      throw new NotFoundException('Conversation not found');
+    }
+    if (
+      conversation.userAId !== authenticatedUserId &&
+      conversation.userBId !== authenticatedUserId
+    ) {
+      throw new ForbiddenException(
+        'You are not allowed to upload images to this conversation',
+      );
+    }
+    await this.connections.assertCanCommunicate(
+      conversation.userAId,
+      conversation.userBId,
+    );
+
+    await this.cleanupExpiredChatImages();
+
+    const uploaded: Array<{
+      url: string;
+      publicId: string;
+    }> = [];
+    try {
+      for (const file of files) {
+        uploaded.push(await uploadChatImage(file));
+      }
+
+      const attachments = await this.prisma.$transaction(
+        async (transaction) => {
+          await transaction.messageAttachment.createMany({
+            data: uploaded.map((image, index) => ({
+              conversationId,
+              uploadedById: authenticatedUserId,
+              fileUrl: image.url,
+              publicId: image.publicId,
+              fileType: files[index]!.mimetype,
+              fileName: this.getSafeFileName(files[index]!.originalname),
+              fileSize: files[index]!.size,
+            })),
+          });
+          return transaction.messageAttachment.findMany({
+            where: {
+              publicId: { in: uploaded.map((image) => image.publicId) },
+              conversationId,
+              uploadedById: authenticatedUserId,
+              messageId: null,
+            },
+            select: {
+              id: true,
+              fileUrl: true,
+              publicId: true,
+              fileType: true,
+              fileName: true,
+              fileSize: true,
+              createdAt: true,
+            },
+          });
+        },
+      );
+
+      if (attachments.length !== uploaded.length) {
+        throw new Error('Uploaded image metadata could not be saved');
+      }
+
+      return {
+        attachments: attachments.map((attachment) =>
+          this.serializeAttachment(attachment),
+        ),
+      };
+    } catch (error) {
+      let stagedPublicIds = new Set<string>();
+      if (uploaded.length > 0) {
+        try {
+          const staged = await this.prisma.messageAttachment.findMany({
+            where: {
+              publicId: { in: uploaded.map((image) => image.publicId) },
+              uploadedById: authenticatedUserId,
+              conversationId,
+              messageId: null,
+              cleanupToken: null,
+            },
+            select: { id: true, publicId: true },
+          });
+          stagedPublicIds = new Set(
+            staged.flatMap((attachment) =>
+              attachment.publicId ? [attachment.publicId] : [],
+            ),
+          );
+          await this.cleanupPendingChatImages(
+            staged.map((attachment) => attachment.id),
+          );
+        } catch {
+          this.logger.error('Failed to clean staged chat image uploads');
+        }
+      }
+      await this.deleteUploadedChatImages(
+        uploaded.filter((image) => !stagedPublicIds.has(image.publicId)),
+      );
+      throw error;
+    }
   }
 
   async getMessages(
@@ -328,6 +566,10 @@ export class MessagesService {
       id: string;
       fileUrl: string;
       fileType: string | null;
+      publicId: string | null;
+      fileName: string | null;
+      fileSize: number | null;
+      createdAt: Date;
     }[];
   }) {
     return {
@@ -349,7 +591,209 @@ export class MessagesService {
               role: message.sharedProfile.role,
             }
           : null,
-      attachments: message.attachments,
+      attachments: message.attachments.map((attachment) =>
+        this.serializeAttachment(attachment),
+      ),
     };
+  }
+
+  private serializeAttachment(attachment: {
+    id: string;
+    fileUrl: string;
+    fileType: string | null;
+    publicId: string | null;
+    fileName: string | null;
+    fileSize: number | null;
+    createdAt: Date;
+  }) {
+    return {
+      id: attachment.id,
+      fileUrl: attachment.publicId
+        ? getChatImageAccessUrl(attachment.publicId, attachment.fileType)
+        : attachment.fileUrl,
+      fileType: attachment.fileType,
+      fileName: attachment.fileName,
+      fileSize: attachment.fileSize,
+      createdAt: attachment.createdAt,
+    };
+  }
+
+  private matchesMessageRetry(
+    message: Prisma.MessageGetPayload<{ select: typeof messageSelect }> | null,
+    request: {
+      authenticatedUserId: string;
+      conversationId: string;
+      content: string | null;
+      sharedProfileId: string | null;
+      attachmentIds: string[];
+    },
+  ) {
+    return Boolean(
+      message &&
+      message.senderId === request.authenticatedUserId &&
+      message.conversationId === request.conversationId &&
+      message.content === request.content &&
+      message.sharedProfileId === request.sharedProfileId &&
+      message.attachments
+        .map((attachment) => attachment.id)
+        .sort()
+        .join(',') === [...request.attachmentIds].sort().join(','),
+    );
+  }
+
+  private getSafeFileName(fileName: string) {
+    const leafName = fileName.split(/[\\/]/).pop() ?? '';
+    const sanitized = [...leafName]
+      .filter((character) => {
+        const code = character.charCodeAt(0);
+        return code >= 32 && code !== 127;
+      })
+      .join('')
+      .trim();
+    return sanitized.slice(0, 255) || 'image';
+  }
+
+  assertUploadRateLimit(userId: string) {
+    this.consumeUploadRateLimit(userId);
+  }
+
+  private consumeUploadRateLimit(userId: string) {
+    const windowMs = 60_000;
+    const limit = 10;
+    const now = Date.now();
+    let bucket = this.uploadAttempts.get(userId);
+    if (!bucket || now - bucket.windowStart >= windowMs) {
+      bucket = { windowStart: now, count: 0 };
+      this.uploadAttempts.set(userId, bucket);
+    }
+
+    if (bucket.count >= limit) {
+      throw new HttpException(
+        'Too many image uploads. Try again shortly.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    bucket.count += 1;
+    this.uploadRateLimitOperations += 1;
+    if (this.uploadRateLimitOperations % 256 === 0) {
+      for (const [key, entry] of this.uploadAttempts) {
+        if (now - entry.windowStart >= windowMs) {
+          this.uploadAttempts.delete(key);
+        }
+      }
+    }
+  }
+
+  private getUploadExpiryCutoff() {
+    return new Date(Date.now() - 24 * 60 * 60 * 1000);
+  }
+
+  private async cleanupExpiredChatImages() {
+    try {
+      const expired = await this.prisma.messageAttachment.findMany({
+        where: {
+          messageId: null,
+          publicId: { not: null },
+          createdAt: { lt: this.getUploadExpiryCutoff() },
+          OR: [
+            { cleanupToken: null },
+            { cleanupStartedAt: null },
+            {
+              cleanupStartedAt: {
+                lt: new Date(Date.now() - 10 * 60 * 1000),
+              },
+            },
+          ],
+        },
+        select: { id: true, cleanupToken: true },
+        take: 25,
+      });
+      const cleanupIds: string[] = [];
+      for (const attachment of expired) {
+        if (!attachment.cleanupToken) {
+          cleanupIds.push(attachment.id);
+          continue;
+        }
+        const released = await this.prisma.messageAttachment.updateMany({
+          where: {
+            id: attachment.id,
+            messageId: null,
+            cleanupToken: attachment.cleanupToken,
+          },
+          data: { cleanupToken: null, cleanupStartedAt: null },
+        });
+        if (released.count === 1) {
+          cleanupIds.push(attachment.id);
+        }
+      }
+      if (cleanupIds.length > 0) {
+        await this.cleanupPendingChatImages(cleanupIds);
+      }
+    } catch {
+      this.logger.error('Failed to find expired chat image uploads');
+    }
+  }
+
+  private async cleanupPendingChatImages(attachmentIds: string[]) {
+    if (attachmentIds.length === 0) {
+      return;
+    }
+
+    const cleanupToken = randomUUID();
+    let claimed: Array<{ id: string; publicId: string | null }>;
+    try {
+      claimed = await this.prisma.$transaction(async (transaction) => {
+        await transaction.messageAttachment.updateMany({
+          where: {
+            id: { in: attachmentIds },
+            messageId: null,
+            cleanupToken: null,
+          },
+          data: { cleanupToken, cleanupStartedAt: new Date() },
+        });
+        return transaction.messageAttachment.findMany({
+          where: { cleanupToken },
+          select: { id: true, publicId: true },
+        });
+      });
+    } catch {
+      this.logger.error('Failed to claim chat image uploads for cleanup');
+      return;
+    }
+
+    for (const attachment of claimed) {
+      try {
+        if (attachment.publicId) {
+          await deleteChatImage(attachment.publicId);
+        }
+        await this.prisma.messageAttachment.deleteMany({
+          where: {
+            id: attachment.id,
+            cleanupToken,
+            messageId: null,
+          },
+        });
+      } catch {
+        try {
+          await this.prisma.messageAttachment.updateMany({
+            where: { id: attachment.id, cleanupToken, messageId: null },
+            data: { cleanupToken: null, cleanupStartedAt: null },
+          });
+        } catch {
+          this.logger.error('Failed to release a chat image cleanup claim');
+        }
+        this.logger.error('Failed to remove an orphaned chat image');
+      }
+    }
+  }
+
+  private async deleteUploadedChatImages(images: Array<{ publicId: string }>) {
+    for (const image of images) {
+      try {
+        await deleteChatImage(image.publicId);
+      } catch {
+        this.logger.error('Failed to remove a newly uploaded chat image');
+      }
+    }
   }
 }

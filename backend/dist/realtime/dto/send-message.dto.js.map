@@ -1,0 +1,1 @@
+{"version":3,"file":"send-message.dto.js","sourceRoot":"","sources":["../../../src/realtime/dto/send-message.dto.ts"],"names":[],"mappings":";;;;;;;;;AAAA,OAAO,EAAE,MAAM,EAAE,MAAM,iBAAiB,CAAC;AACzC,OAAO,EAAE,cAAc,EAAE,MAAM,gDAAgD,CAAC;AAEhF,MAAM,OAAO,sBAAuB,SAAQ,cAAc;IAExD,cAAc,CAAU;IAGxB,eAAe,CAAU;CAC1B;AAJC;IADC,MAAM,EAAE;;8DACe;AAGxB;IADC,MAAM,EAAE;;+DACgB"}

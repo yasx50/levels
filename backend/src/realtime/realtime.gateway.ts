@@ -19,6 +19,7 @@ import {
   WebSocketGateway,
 } from '@nestjs/websockets';
 import { ConnectionStatus, Visibility } from '@prisma/client';
+import { OnEvent } from '@nestjs/event-emitter';
 import { plainToInstance, type ClassConstructor } from 'class-transformer';
 import { validate } from 'class-validator';
 import { fromNodeHeaders } from 'better-auth/node';
@@ -192,13 +193,11 @@ export class RealtimeGateway
         {
           content: request.content,
           sharedProfileId: request.sharedProfileId,
+          attachmentIds: request.attachmentIds,
         },
         request.clientMessageId,
       );
 
-      this.server
-        ?.to(conversationRoom(request.conversationId))
-        .emit('message:new', result.data);
       client.emit('message:ack', {
         conversationId: request.conversationId,
         messageId: result.data.id,
@@ -211,6 +210,13 @@ export class RealtimeGateway
         sentAt: result.data.sentAt,
       };
     });
+  }
+
+  @OnEvent('message.created')
+  publishSavedMessage(message: { conversationId: string }) {
+    this.server
+      ?.to(conversationRoom(message.conversationId))
+      .emit('message:new', message);
   }
 
   @SubscribeMessage('typing:start')

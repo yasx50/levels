@@ -6,6 +6,11 @@ export const envValidationSchema = Joi.object({
     .default('development'),
   PORT: Joi.number().default(3000),
   DATABASE_URL: Joi.string().required(),
+  CHAT_IMAGE_URL_TTL_SECONDS: Joi.number()
+    .integer()
+    .min(60)
+    .max(86400)
+    .default(3600),
   REALTIME_CORS_ORIGINS: Joi.string().default(
     'http://localhost:8081,http://192.168.0.101:8081',
   ),

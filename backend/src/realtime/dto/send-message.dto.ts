@@ -6,5 +6,5 @@ export class RealtimeSendMessageDto extends SendMessageDto {
   conversationId!: string;
 
   @IsUUID()
-  clientMessageId!: string;
+  clientMessageId: string = '';
 }

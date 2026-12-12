@@ -338,7 +338,14 @@ describe('RealtimeGateway', () => {
     const sentAt = new Date();
     sendMessage.mockImplementation(async (userId: string) => {
       timeline.push(`persist:${userId}`);
-      return { data: { id: 'message-id', sentAt } };
+      const savedMessage = {
+        id: 'message-id',
+        conversationId: '00000000-0000-4000-8000-000000000001',
+        sentAt,
+        attachments: [{ id: 'attachment-id', fileUrl: 'signed-url' }],
+      };
+      gateway.publishSavedMessage(savedMessage);
+      return { data: savedMessage };
     });
 
     await gateway.sendMessage(socket, {
@@ -350,7 +357,11 @@ describe('RealtimeGateway', () => {
     expect(sendMessage).toHaveBeenCalledWith(
       'alex-id',
       '00000000-0000-4000-8000-000000000001',
-      { content: 'hello', sharedProfileId: undefined },
+      {
+        content: 'hello',
+        sharedProfileId: undefined,
+        attachmentIds: undefined,
+      },
       '00000000-0000-4000-8000-000000000002',
     );
     expect(timeline).toEqual(['persist:alex-id', 'message:new']);

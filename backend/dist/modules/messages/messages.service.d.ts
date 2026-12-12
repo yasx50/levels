@@ -6,7 +6,7 @@ export declare class MessagesService {
     private readonly prisma;
     private readonly connections;
     constructor(prisma: PrismaService, connections: ConnectionsService);
-    sendMessage(authenticatedUserId: string, conversationId: string, dto: SendMessageDto): Promise<{
+    sendMessage(authenticatedUserId: string, conversationId: string, dto: SendMessageDto, clientMessageId?: string): Promise<{
         success: boolean;
         message: string;
         data: {
@@ -63,6 +63,13 @@ export declare class MessagesService {
         }[];
         nextCursor: string | null;
         hasMore: boolean;
+    }>;
+    markMessagesRead(authenticatedUserId: string, conversationId: string, messageIds: string[]): Promise<{
+        conversationId: string;
+        messages: {
+            id: string;
+            readAt: Date | null;
+        }[];
     }>;
     private serializeMessage;
 }

@@ -4,9 +4,11 @@ import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
+import { RealtimeIoAdapter } from './realtime/realtime-io.adapter.js';
 async function bootstrap() {
     const app = await NestFactory.create(AppModule);
     const config = app.get(ConfigService);
+    app.useWebSocketAdapter(new RealtimeIoAdapter(app, config));
     app.use(helmet());
     app.enableCors({
         origin: ['http://localhost:8081', "http://192.168.0.101:8081"],
@@ -22,12 +24,13 @@ async function bootstrap() {
     }));
     const swagger = new DocumentBuilder()
         .setTitle('Skill Evolution Network API')
+        .setDescription('Complete SEN Backend API Documentation')
         .setVersion('0.1')
         .addBearerAuth()
         .build();
     const document = SwaggerModule.createDocument(app, swagger);
     SwaggerModule.setup('docs', app, document, {
-        jsonDocumentUrl: 'docs-json',
+        useGlobalPrefix: true,
     });
     await app.listen(config.get('app.port'));
 }

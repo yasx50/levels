@@ -45,6 +45,7 @@ export class MessagesController {
       request.authUser.id,
       conversationId,
       dto,
+      dto.clientMessageId,
     );
   }
 

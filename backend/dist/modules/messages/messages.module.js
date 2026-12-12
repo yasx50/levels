@@ -17,6 +17,7 @@ MessagesModule = __decorate([
         imports: [AuthModule, ConversationsModule, ConnectionsModule],
         controllers: [MessagesController],
         providers: [MessagesService],
+        exports: [MessagesService],
     })
 ], MessagesModule);
 export { MessagesModule };

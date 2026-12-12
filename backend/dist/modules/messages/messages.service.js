@@ -7,8 +7,8 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException, } from '@nestjs/common';
-import { Visibility } from '@prisma/client';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, } from '@nestjs/common';
+import { Prisma, Visibility } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ConnectionsService } from '../connections/connections.service.js';
 const messageSelect = {
@@ -50,7 +50,7 @@ let MessagesService = class MessagesService {
         this.prisma = prisma;
         this.connections = connections;
     }
-    async sendMessage(authenticatedUserId, conversationId, dto) {
+    async sendMessage(authenticatedUserId, conversationId, dto, clientMessageId) {
         const content = typeof dto.content === 'string' ? dto.content.trim() : undefined;
         if (!content && !dto.sharedProfileId) {
             throw new BadRequestException('Message content or a shared profile is required');
@@ -79,15 +79,38 @@ let MessagesService = class MessagesService {
                 throw new NotFoundException('Shared profile not found');
             }
         }
-        const message = await this.prisma.message.create({
-            data: {
-                conversationId,
-                senderId: authenticatedUserId,
-                content: content || null,
-                sharedProfileId: dto.sharedProfileId ?? null,
-            },
-            select: messageSelect,
-        });
+        let message;
+        try {
+            message = await this.prisma.message.create({
+                data: {
+                    ...(clientMessageId ? { id: clientMessageId } : {}),
+                    conversationId,
+                    senderId: authenticatedUserId,
+                    content: content || null,
+                    sharedProfileId: dto.sharedProfileId ?? null,
+                },
+                select: messageSelect,
+            });
+        }
+        catch (error) {
+            if (!clientMessageId ||
+                !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+                error.code !== 'P2002') {
+                throw error;
+            }
+            const existing = await this.prisma.message.findUnique({
+                where: { id: clientMessageId },
+                select: messageSelect,
+            });
+            if (!existing ||
+                existing.senderId !== authenticatedUserId ||
+                existing.conversationId !== conversationId ||
+                existing.content !== (content || null) ||
+                existing.sharedProfileId !== (dto.sharedProfileId ?? null)) {
+                throw new ConflictException('This client message ID has already been used');
+            }
+            message = existing;
+        }
         return {
             success: true,
             message: 'Message sent successfully',
@@ -141,6 +164,64 @@ let MessagesService = class MessagesService {
             messages: chronological.map((message) => this.serializeMessage(message)),
             nextCursor,
             hasMore,
+        };
+    }
+    async markMessagesRead(authenticatedUserId, conversationId, messageIds) {
+        const conversation = await this.prisma.conversation.findUnique({
+            where: { id: conversationId },
+            select: { id: true, userAId: true, userBId: true },
+        });
+        if (!conversation) {
+            throw new NotFoundException('Conversation not found');
+        }
+        if (conversation.userAId !== authenticatedUserId &&
+            conversation.userBId !== authenticatedUserId) {
+            throw new ForbiddenException('You are not allowed to access this conversation');
+        }
+        await this.connections.assertCanCommunicate(conversation.userAId, conversation.userBId);
+        const uniqueMessageIds = [...new Set(messageIds)];
+        if (uniqueMessageIds.length === 0 ||
+            uniqueMessageIds.length !== messageIds.length) {
+            throw new BadRequestException('Invalid message IDs');
+        }
+        const messages = await this.prisma.$transaction(async (transaction) => {
+            const requestedMessages = await transaction.message.findMany({
+                where: {
+                    id: { in: uniqueMessageIds },
+                    conversationId,
+                },
+                select: { id: true, senderId: true },
+            });
+            if (requestedMessages.length !== uniqueMessageIds.length) {
+                throw new BadRequestException('Messages must belong to this conversation');
+            }
+            if (requestedMessages.some((message) => message.senderId === authenticatedUserId)) {
+                throw new BadRequestException('You cannot mark your own messages as read');
+            }
+            const readAt = new Date();
+            await transaction.message.updateMany({
+                where: {
+                    id: { in: uniqueMessageIds },
+                    conversationId,
+                    senderId: { not: authenticatedUserId },
+                    readAt: null,
+                },
+                data: { readAt },
+            });
+            return transaction.message.findMany({
+                where: {
+                    id: { in: uniqueMessageIds },
+                    conversationId,
+                    senderId: { not: authenticatedUserId },
+                    readAt: { not: null },
+                },
+                select: { id: true, readAt: true },
+                orderBy: { sentAt: 'asc' },
+            });
+        });
+        return {
+            conversationId,
+            messages,
         };
     }
     serializeMessage(message) {

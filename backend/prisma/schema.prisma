@@ -93,19 +93,20 @@ model User {
   accounts Account[]
 
   // Application relations
-  skills                   UserSkill[]
-  evidence                 Evidence[]
-  acknowledgementsGiven    Acknowledgement[] @relation("AckFrom")
-  acknowledgementsReceived Acknowledgement[] @relation("AckTo")
-  levelHistory             LevelHistory[]
-  connectionsSent          Connection[]      @relation("ConnRequester")
-  connectionsReceived      Connection[]      @relation("ConnRecipient")
-  conversationsAsA         Conversation[]    @relation("ConvUserA")
-  conversationsAsB         Conversation[]    @relation("ConvUserB")
-  messagesSent             Message[]         @relation("MessageSender")
-  messagesSharingMe        Message[]         @relation("MessageSharedProfile")
-  notificationsReceived    Notification[]    @relation("NotifRecipient")
-  notificationsTriggered   Notification[]    @relation("NotifActor")
+  skills                     UserSkill[]
+  evidence                   Evidence[]
+  acknowledgementsGiven      Acknowledgement[]   @relation("AckFrom")
+  acknowledgementsReceived   Acknowledgement[]   @relation("AckTo")
+  levelHistory               LevelHistory[]
+  connectionsSent            Connection[]        @relation("ConnRequester")
+  connectionsReceived        Connection[]        @relation("ConnRecipient")
+  conversationsAsA           Conversation[]      @relation("ConvUserA")
+  conversationsAsB           Conversation[]      @relation("ConvUserB")
+  messagesSent               Message[]           @relation("MessageSender")
+  messagesSharingMe          Message[]           @relation("MessageSharedProfile")
+  uploadedMessageAttachments MessageAttachment[] @relation("MessageAttachmentUploader")
+  notificationsReceived      Notification[]      @relation("NotifRecipient")
+  notificationsTriggered     Notification[]      @relation("NotifActor")
 
   @@index([field])
   @@index([userType])
@@ -294,9 +295,10 @@ model Conversation {
   pairKey   String   @unique
   createdAt DateTime @default(now())
 
-  userA    User      @relation("ConvUserA", fields: [userAId], references: [id], onDelete: Cascade)
-  userB    User      @relation("ConvUserB", fields: [userBId], references: [id], onDelete: Cascade)
-  messages Message[]
+  userA       User                @relation("ConvUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB       User                @relation("ConvUserB", fields: [userBId], references: [id], onDelete: Cascade)
+  messages    Message[]
+  attachments MessageAttachment[]
 
   @@unique([userAId, userBId])
 }
@@ -319,12 +321,24 @@ model Message {
 }
 
 model MessageAttachment {
-  id        String  @id @default(uuid())
-  messageId String
-  fileUrl   String
-  fileType  String?
+  id               String    @id @default(uuid())
+  messageId        String?
+  conversationId   String?
+  uploadedById     String?
+  fileUrl          String
+  publicId         String?   @unique
+  fileType         String?
+  fileName         String?
+  fileSize         Int?
+  cleanupToken     String?
+  cleanupStartedAt DateTime?
+  createdAt        DateTime  @default(now())
 
-  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  message      Message?      @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  uploadedBy   User?         @relation("MessageAttachmentUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([uploadedById, conversationId, messageId])
 }
 
 // ───────────── NOTIFICATIONS ─────────────

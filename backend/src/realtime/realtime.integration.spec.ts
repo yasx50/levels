@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { io, type Socket } from 'socket.io-client';
@@ -62,6 +63,7 @@ describe('RealtimeGateway Socket.IO integration', () => {
   const getConversation = vi.fn();
   const sendMessage = vi.fn();
   let app: INestApplication | undefined;
+  let eventEmitter: EventEmitter2 | undefined;
   const clients: Socket[] = [];
 
   afterEach(async () => {
@@ -71,6 +73,7 @@ describe('RealtimeGateway Socket.IO integration', () => {
     clients.length = 0;
     await app?.close();
     app = undefined;
+    eventEmitter = undefined;
   });
 
   beforeEach(() => {
@@ -95,23 +98,27 @@ describe('RealtimeGateway Socket.IO integration', () => {
       async (
         senderId: string,
         conversationId: string,
-        dto: { content?: string },
+        dto: { content?: string; attachmentIds?: string[] },
         clientMessageId: string,
-      ) => ({
-        data: {
+      ) => {
+        const message = {
           id: clientMessageId,
           conversationId,
           senderId,
           content: dto.content,
+          attachments: [],
           sentAt: new Date(),
-        },
-      }),
+        };
+        eventEmitter?.emit('message.created', message);
+        return { data: message };
+      },
     );
 
     const configService = {
       get: () => realtimeConfig,
     } as unknown as ConfigService;
     const moduleRef = await Test.createTestingModule({
+      imports: [EventEmitterModule.forRoot()],
       providers: [
         RealtimeGateway,
         RealtimePresenceService,
@@ -128,6 +135,7 @@ describe('RealtimeGateway Socket.IO integration', () => {
         { provide: MessagesService, useValue: { sendMessage } },
       ],
     }).compile();
+    eventEmitter = moduleRef.get(EventEmitter2);
 
     app = moduleRef.createNestApplication();
     app.useWebSocketAdapter(new RealtimeIoAdapter(app, configService));
@@ -187,7 +195,11 @@ describe('RealtimeGateway Socket.IO integration', () => {
     expect(sendMessage).toHaveBeenCalledWith(
       'alex-id',
       conversationId,
-      { content: 'hello from Alex', sharedProfileId: undefined },
+      {
+        content: 'hello from Alex',
+        sharedProfileId: undefined,
+        attachmentIds: undefined,
+      },
       '00000000-0000-4000-8000-000000000002',
     );
     expect(delivered).toMatchObject({

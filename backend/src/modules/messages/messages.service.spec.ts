@@ -2,9 +2,11 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@prisma/client';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ConnectionsService } from '../connections/connections.service.js';
 import { MessagesService } from './messages.service.js';
@@ -16,12 +18,25 @@ describe('MessagesService', () => {
   const messageFindUnique = vi.fn();
   const messageCreate = vi.fn();
   const messageFindManyInTransaction = vi.fn();
+  const messageAttachmentFindMany = vi.fn();
+  const messageAttachmentCreateMany = vi.fn();
+  const messageAttachmentUpdateMany = vi.fn();
+  const messageAttachmentDeleteMany = vi.fn();
+  const messageAttachmentUpdateManyPrisma = vi.fn();
   const messageUpdateMany = vi.fn();
   const userFindUnique = vi.fn();
   const transaction = {
     message: {
+      create: messageCreate,
+      findUnique: messageFindUnique,
       findMany: messageFindManyInTransaction,
       updateMany: messageUpdateMany,
+    },
+    messageAttachment: {
+      createMany: messageAttachmentCreateMany,
+      deleteMany: messageAttachmentDeleteMany,
+      findMany: messageAttachmentFindMany,
+      updateMany: messageAttachmentUpdateMany,
     },
   };
   const prisma = {
@@ -32,6 +47,11 @@ describe('MessagesService', () => {
       findUnique: messageFindUnique,
       create: messageCreate,
     },
+    messageAttachment: {
+      deleteMany: messageAttachmentDeleteMany,
+      findMany: messageAttachmentFindMany,
+      updateMany: messageAttachmentUpdateManyPrisma,
+    },
     user: { findUnique: userFindUnique },
     $transaction: vi.fn(async (callback: (tx: typeof transaction) => unknown) =>
       callback(transaction),
@@ -40,7 +60,8 @@ describe('MessagesService', () => {
   const connections = {
     assertCanCommunicate: vi.fn(),
   } as unknown as ConnectionsService;
-  const service = new MessagesService(prisma, connections);
+  const events = { emit: vi.fn() } as unknown as EventEmitter2;
+  const service = new MessagesService(prisma, connections, events);
 
   const conversation = {
     id: 'conversation-id',
@@ -108,6 +129,7 @@ describe('MessagesService', () => {
       senderId: 'alex-id',
       content: 'original',
       sharedProfileId: null,
+      attachments: [],
     });
 
     await expect(
@@ -127,6 +149,175 @@ describe('MessagesService', () => {
       }),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(messageCreate).not.toHaveBeenCalled();
+  });
+
+  it('creates image-only messages and emits the saved attachment payload', async () => {
+    const attachmentId = '00000000-0000-4000-8000-000000000002';
+    const savedMessage = {
+      id: '00000000-0000-4000-8000-000000000003',
+      conversationId: 'conversation-id',
+      senderId: 'alex-id',
+      content: null,
+      sharedProfileId: null,
+      sentAt: new Date(),
+      readAt: null,
+      sender: { id: 'alex-id', name: 'Alex', avatarUrl: null },
+      sharedProfile: null,
+      attachments: [
+        {
+          id: attachmentId,
+          fileUrl: 'https://cloudinary.example/image.jpg',
+          fileType: 'image/jpeg',
+          publicId: null,
+          fileName: 'photo.jpg',
+          fileSize: 1024,
+          createdAt: new Date(),
+        },
+      ],
+    };
+    messageAttachmentFindMany.mockResolvedValue([{ id: attachmentId }]);
+    messageAttachmentUpdateMany.mockResolvedValue({ count: 1 });
+    messageFindUnique.mockResolvedValue(savedMessage);
+    messageCreate.mockResolvedValue({ ...savedMessage, attachments: [] });
+
+    const result = await service.sendMessage('alex-id', 'conversation-id', {
+      attachmentIds: [attachmentId],
+    });
+
+    expect(result.data.content).toBeNull();
+    expect(result.data.attachments).toHaveLength(1);
+    expect(messageAttachmentUpdateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          uploadedById: 'alex-id',
+          conversationId: 'conversation-id',
+          messageId: null,
+          cleanupToken: null,
+        }),
+        data: { messageId: savedMessage.id },
+      }),
+    );
+    expect(events.emit).toHaveBeenCalledWith('message.created', result.data);
+  });
+
+  it('does not publish a message when attachment linking fails', async () => {
+    const attachmentId = '00000000-0000-4000-8000-000000000007';
+    messageAttachmentFindMany.mockResolvedValue([{ id: attachmentId }]);
+    messageCreate.mockResolvedValue({
+      id: '00000000-0000-4000-8000-000000000008',
+      conversationId: 'conversation-id',
+      senderId: 'alex-id',
+      content: null,
+      sharedProfileId: null,
+      sentAt: new Date(),
+      readAt: null,
+      sender: { id: 'alex-id', name: 'Alex', avatarUrl: null },
+      sharedProfile: null,
+      attachments: [],
+    });
+    messageAttachmentUpdateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      service.sendMessage('alex-id', 'conversation-id', {
+        attachmentIds: [attachmentId],
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    expect(events.emit).not.toHaveBeenCalled();
+    expect(messageAttachmentDeleteMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects attachments uploaded by another user or for another conversation', async () => {
+    messageAttachmentFindMany.mockResolvedValue([]);
+
+    await expect(
+      service.sendMessage('alex-id', 'conversation-id', {
+        content: 'image',
+        attachmentIds: ['00000000-0000-4000-8000-000000000002'],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(messageCreate).not.toHaveBeenCalled();
+    expect(messageAttachmentUpdateMany).not.toHaveBeenCalled();
+    expect(events.emit).not.toHaveBeenCalled();
+  });
+
+  it('requires conversation access before starting an image upload', async () => {
+    conversationFindUnique.mockResolvedValue({
+      id: 'conversation-id',
+      userAId: 'alex-id',
+      userBId: 'yash-id',
+    });
+    const buffer = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ]);
+
+    await expect(
+      service.uploadAttachments('outsider-id', 'conversation-id', [
+        {
+          mimetype: 'image/png',
+          originalname: 'photo.png',
+          size: buffer.length,
+          buffer,
+        },
+      ]),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('rate limits image upload requests by authenticated user', () => {
+    const userId = 'rate-limited-user';
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      service.assertUploadRateLimit(userId);
+    }
+
+    let thrown: unknown;
+    try {
+      service.assertUploadRateLimit(userId);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(HttpException);
+    expect((thrown as HttpException).getStatus()).toBe(429);
+  });
+
+  it('returns the saved message when an image message is retried', async () => {
+    const attachmentId = '00000000-0000-4000-8000-000000000004';
+    const existing = {
+      id: '00000000-0000-4000-8000-000000000005',
+      conversationId: 'conversation-id',
+      senderId: 'alex-id',
+      content: null,
+      sharedProfileId: null,
+      sentAt: new Date(),
+      readAt: null,
+      sender: { id: 'alex-id', name: 'Alex', avatarUrl: null },
+      sharedProfile: null,
+      attachments: [
+        {
+          id: attachmentId,
+          fileUrl: 'https://cloudinary.example/image.jpg',
+          fileType: 'image/jpeg',
+          publicId: null,
+          fileName: 'photo.jpg',
+          fileSize: 1024,
+          createdAt: new Date(),
+        },
+      ],
+    };
+    messageAttachmentFindMany.mockResolvedValue([]);
+    messageFindUnique.mockResolvedValue(existing);
+
+    const result = await service.sendMessage(
+      'alex-id',
+      'conversation-id',
+      { attachmentIds: [attachmentId] },
+      '00000000-0000-4000-8000-000000000006',
+    );
+
+    expect(result.data.id).toBe(existing.id);
+    expect(messageCreate).not.toHaveBeenCalled();
+    expect(events.emit).not.toHaveBeenCalled();
   });
 
   it('returns chronological pages and a stable cursor', async () => {
