@@ -15,6 +15,7 @@ import { BadRequestException, ConflictException, ForbiddenException, HttpExcepti
 import { ConfigService } from '@nestjs/config';
 import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway, } from '@nestjs/websockets';
 import { ConnectionStatus, Visibility } from '@prisma/client';
+import { OnEvent } from '@nestjs/event-emitter';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { fromNodeHeaders } from 'better-auth/node';
@@ -136,10 +137,8 @@ let RealtimeGateway = RealtimeGateway_1 = class RealtimeGateway {
             const result = await this.messages.sendMessage(userId, request.conversationId, {
                 content: request.content,
                 sharedProfileId: request.sharedProfileId,
+                attachmentIds: request.attachmentIds,
             }, request.clientMessageId);
-            this.server
-                ?.to(conversationRoom(request.conversationId))
-                .emit('message:new', result.data);
             client.emit('message:ack', {
                 conversationId: request.conversationId,
                 messageId: result.data.id,
@@ -151,6 +150,11 @@ let RealtimeGateway = RealtimeGateway_1 = class RealtimeGateway {
                 sentAt: result.data.sentAt,
             };
         });
+    }
+    publishSavedMessage(message) {
+        this.server
+            ?.to(conversationRoom(message.conversationId))
+            .emit('message:new', message);
     }
     startTyping(client, payload) {
         return this.execute(client, async (userId) => {
@@ -570,6 +574,12 @@ __decorate([
     __metadata("design:paramtypes", [Object, Object]),
     __metadata("design:returntype", void 0)
 ], RealtimeGateway.prototype, "sendMessage", null);
+__decorate([
+    OnEvent('message.created'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], RealtimeGateway.prototype, "publishSavedMessage", null);
 __decorate([
     SubscribeMessage('typing:start'),
     __param(0, ConnectedSocket()),

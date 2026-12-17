@@ -31,6 +31,9 @@ export declare class MessagesController {
                 id: string;
                 fileUrl: string;
                 fileType: string | null;
+                fileName: string | null;
+                fileSize: number | null;
+                createdAt: Date;
             }[];
         };
     }>;
@@ -58,6 +61,9 @@ export declare class MessagesController {
                 id: string;
                 fileUrl: string;
                 fileType: string | null;
+                fileName: string | null;
+                fileSize: number | null;
+                createdAt: Date;
             }[];
         }[];
         nextCursor: string | null;

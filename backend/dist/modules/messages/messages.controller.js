@@ -22,7 +22,7 @@ let MessagesController = class MessagesController {
         this.messagesService = messagesService;
     }
     sendMessage(conversationId, dto, request) {
-        return this.messagesService.sendMessage(request.authUser.id, conversationId, dto);
+        return this.messagesService.sendMessage(request.authUser.id, conversationId, dto, dto.clientMessageId);
     }
     getMessages(conversationId, dto, request) {
         return this.messagesService.getMessages(request.authUser.id, conversationId, dto);

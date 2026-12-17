@@ -101,6 +101,15 @@ export default function ConversationScreen() {
   const [isSending, setIsSending] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewFailed, setPreviewFailed] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [presenceStatus, setPresenceStatus] = useState<
+    "online" | "offline" | null
+  >(null);
+  const [isLoadingOlder, setIsLoadingOlder] = useState(false);
+  const [olderLoadError, setOlderLoadError] = useState<string | null>(null);
+  const socketRef = useRef<Socket | null>(null);
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const typingStarted = useRef(false);
   const sendLock = useRef(false);
   const pendingMessage = useRef<{ fingerprint: string; id: string } | null>(
     null,
@@ -149,6 +158,12 @@ export default function ConversationScreen() {
           },
         );
         setLiveError(null);
+        if (message.senderId !== user?.id) {
+          socketRef.current?.emit("message:read", {
+            conversationId,
+            messageIds: [message.id],
+          });
+        }
       },
       setLiveError,
     )
@@ -158,6 +173,74 @@ export default function ConversationScreen() {
           return;
         }
         socket = connectedSocket;
+        socketRef.current = connectedSocket;
+        const participantId = conversation.data?.otherParticipant.id;
+        if (participantId) {
+          connectedSocket.emit("presence:query", { userIds: [participantId] });
+        }
+        connectedSocket.on("typing:update", (payload: {
+          conversationId: string;
+          userId: string;
+          isTyping: boolean;
+        }) => {
+          if (
+            payload.conversationId === conversationId &&
+            payload.userId !== user?.id
+          ) {
+            setTyping(payload.isTyping);
+          }
+        });
+        connectedSocket.on("presence:status", (payload: {
+          users?: {
+            userId: string;
+            status: "online" | "offline";
+          }[];
+        }) => {
+          const participantId = conversation.data?.otherParticipant.id;
+          const status = payload.users?.find(
+            (item) => item.userId === participantId,
+          );
+          if (status) setPresenceStatus(status.status);
+        });
+        connectedSocket.on("presence:online", (payload: {
+          userId: string;
+          status: "online" | "offline";
+        }) => {
+          if (payload.userId === conversation.data?.otherParticipant.id) {
+            setPresenceStatus("online");
+          }
+        });
+        connectedSocket.on("presence:offline", (payload: {
+          userId: string;
+          status: "online" | "offline";
+        }) => {
+          if (payload.userId === conversation.data?.otherParticipant.id) {
+            setPresenceStatus("offline");
+          }
+        });
+        connectedSocket.on("message:read:ack", (payload: {
+          conversationId: string;
+          messages?: { id: string; readAt: string }[];
+        }) => {
+          if (payload.conversationId !== conversationId) return;
+          const readById = new Map(
+            (payload.messages ?? []).map((message) => [message.id, message.readAt]),
+          );
+          queryClient.setQueryData(
+            messagesKey,
+            (current: Awaited<ReturnType<typeof getMessages>> | undefined) =>
+              current
+                ? {
+                    ...current,
+                    messages: current.messages.map((message) =>
+                      readById.has(message.id)
+                        ? { ...message, readAt: readById.get(message.id)! }
+                        : message,
+                    ),
+                  }
+                : current,
+          );
+        });
       })
       .catch(() => {
         if (active) {
@@ -169,10 +252,74 @@ export default function ConversationScreen() {
 
     return () => {
       active = false;
+      socketRef.current = null;
       socket?.emit("conversation:leave", { conversationId });
       socket?.disconnect();
     };
-  }, [conversationId, messagesKey, queryClient]);
+  }, [conversation.data?.otherParticipant.id, conversationId, messagesKey, queryClient, user?.id]);
+
+  const handleDraftChange = (value: string) => {
+    setDraft(value);
+    if (!conversationId || !socketRef.current?.connected) return;
+
+    if (value.trim()) {
+      if (!typingStarted.current) {
+        socketRef.current.emit("typing:start", { conversationId });
+        typingStarted.current = true;
+      }
+      if (typingTimer.current) clearTimeout(typingTimer.current);
+      typingTimer.current = setTimeout(() => {
+        socketRef.current?.emit("typing:stop", { conversationId });
+        typingStarted.current = false;
+        typingTimer.current = null;
+      }, 1800);
+    } else if (typingStarted.current) {
+      socketRef.current.emit("typing:stop", { conversationId });
+      typingStarted.current = false;
+      if (typingTimer.current) clearTimeout(typingTimer.current);
+      typingTimer.current = null;
+    }
+  };
+
+  const stopTyping = () => {
+    if (conversationId && typingStarted.current && socketRef.current?.connected) {
+      socketRef.current.emit("typing:stop", { conversationId });
+    }
+    typingStarted.current = false;
+    if (typingTimer.current) clearTimeout(typingTimer.current);
+    typingTimer.current = null;
+  };
+
+  const loadOlderMessages = async () => {
+    if (!conversationId || isLoadingOlder || !messages.data?.hasMore) return;
+    if (!messages.data.nextCursor) return;
+    setIsLoadingOlder(true);
+    setOlderLoadError(null);
+    try {
+      const page = await getMessages(conversationId, messages.data.nextCursor);
+      queryClient.setQueryData(
+        messagesKey,
+        (current: Awaited<ReturnType<typeof getMessages>> | undefined) => {
+          if (!current) return page;
+          const existingIds = new Set(current.messages.map((message) => message.id));
+          const older = page.messages.filter(
+            (message) => !existingIds.has(message.id),
+          );
+          return {
+            messages: [...older, ...current.messages],
+            nextCursor: page.nextCursor,
+            hasMore: page.hasMore,
+          };
+        },
+      );
+    } catch (error) {
+      setOlderLoadError(
+        error instanceof Error ? error.message : "Older messages could not be loaded.",
+      );
+    } finally {
+      setIsLoadingOlder(false);
+    }
+  };
 
   const chooseImages = async () => {
     if (isSending || selectedImages.length >= MAX_IMAGES) {
@@ -258,6 +405,7 @@ export default function ConversationScreen() {
     if (sendLock.current || !conversationId) {
       return;
     }
+    stopTyping();
     const content = draft.trim();
     if (!content && selectedImages.length === 0) {
       return;
@@ -344,7 +492,22 @@ export default function ConversationScreen() {
 
   const title =
     conversation.data?.otherParticipant.name?.trim() || "Conversation";
-  const messageRows = messages.data?.messages ?? [];
+  const messageRows = useMemo(
+    () => messages.data?.messages ?? [],
+    [messages.data?.messages],
+  );
+
+  useEffect(() => {
+    if (!conversationId || !socketRef.current?.connected) return;
+    const unreadIds = messageRows
+      .filter((message) => message.senderId !== user?.id && !message.readAt)
+      .map((message) => message.id);
+    if (unreadIds.length === 0) return;
+    socketRef.current.emit("message:read", {
+      conversationId,
+      messageIds: unreadIds,
+    });
+  }, [conversationId, messageRows, user?.id]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -366,7 +529,13 @@ export default function ConversationScreen() {
             <Text style={styles.headerTitle} numberOfLines={1}>
               {title}
             </Text>
-            <Text style={styles.headerSubtitle}>SEN chat</Text>
+            <Text style={styles.headerSubtitle}>
+              {presenceStatus === "online"
+                ? "Online"
+                : presenceStatus === "offline"
+                  ? "Offline"
+                  : "SEN chat"}
+            </Text>
           </View>
         </View>
 
@@ -395,6 +564,27 @@ export default function ConversationScreen() {
           <FlatList
             data={messageRows}
             keyExtractor={(message) => message.id}
+            onScroll={(event) => {
+              if (event.nativeEvent.contentOffset.y < 80) {
+                void loadOlderMessages();
+              }
+            }}
+            scrollEventThrottle={400}
+            ListHeaderComponent={
+              isLoadingOlder ? (
+                <View style={styles.loadingOlder}>
+                  <ActivityIndicator color={AuthColors.primary} size="small" />
+                </View>
+              ) : olderLoadError ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void loadOlderMessages()}
+                  style={styles.loadOlderRetry}
+                >
+                  <Text style={styles.loadOlderRetryText}>{olderLoadError} Retry</Text>
+                </Pressable>
+              ) : undefined
+            }
             contentContainerStyle={
               messageRows.length === 0 ? styles.emptyMessages : styles.messages
             }
@@ -451,6 +641,11 @@ export default function ConversationScreen() {
                         hour: "numeric",
                         minute: "2-digit",
                       })}
+                      {isOwnMessage
+                        ? item.readAt
+                          ? " · Read"
+                          : " · Sent"
+                        : ""}
                     </Text>
                   </View>
                 </View>
@@ -458,6 +653,12 @@ export default function ConversationScreen() {
             }}
           />
         )}
+
+        {typing ? (
+          <View style={styles.typingIndicator}>
+            <Text style={styles.typingText}>{title} is typing…</Text>
+          </View>
+        ) : null}
 
         <View style={styles.composer}>
           {selectedImages.length > 0 ? (
@@ -529,7 +730,7 @@ export default function ConversationScreen() {
               accessibilityLabel="Message"
               editable={!isSending}
               multiline
-              onChangeText={setDraft}
+              onChangeText={handleDraftChange}
               placeholder="Write a message…"
               placeholderTextColor={AuthColors.muted}
               style={styles.messageInput}
@@ -616,6 +817,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     fontSize: 12,
+  },
+  typingIndicator: {
+    paddingHorizontal: 16,
+    paddingBottom: 5,
+  },
+  typingText: {
+    color: AuthColors.secondary,
+    fontSize: 11,
+  },
+  loadingOlder: {
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  loadOlderRetry: {
+    alignSelf: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  loadOlderRetryText: {
+    color: AuthColors.primary,
+    fontSize: 11,
   },
   centered: {
     flex: 1,

@@ -6,6 +6,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 };
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { appConfig, envValidationSchema } from './config/index.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { AppController } from './app.controller.js';
@@ -34,6 +35,7 @@ AppModule = __decorate([
                 load: [appConfig],
                 validationSchema: envValidationSchema,
             }),
+            EventEmitterModule.forRoot(),
             PrismaModule,
             AuthModule,
             UsersModule,

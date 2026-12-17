@@ -36,6 +36,9 @@ export declare class RealtimeGateway implements OnGatewayInit<Server>, OnGateway
         messageId: string;
         sentAt: Date;
     } | undefined>;
+    publishSavedMessage(message: {
+        conversationId: string;
+    }): void;
     startTyping(client: AuthenticatedSocket, payload: unknown): Promise<{
         conversationId: string;
         isTyping: boolean;

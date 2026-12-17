@@ -8,10 +8,12 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, IsUUID, MaxLength, ValidateIf, } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsOptional, IsString, IsUUID, MaxLength, ValidateIf, } from 'class-validator';
 export class SendMessageDto {
     content;
     sharedProfileId;
+    attachmentIds;
+    clientMessageId;
 }
 __decorate([
     ApiPropertyOptional({ maxLength: 5000 }),
@@ -27,4 +29,19 @@ __decorate([
     IsUUID(),
     __metadata("design:type", String)
 ], SendMessageDto.prototype, "sharedProfileId", void 0);
+__decorate([
+    ApiPropertyOptional({ type: [String], maxItems: 5, format: 'uuid' }),
+    IsOptional(),
+    IsArray(),
+    ArrayMinSize(1),
+    ArrayMaxSize(5),
+    IsUUID('4', { each: true }),
+    __metadata("design:type", Array)
+], SendMessageDto.prototype, "attachmentIds", void 0);
+__decorate([
+    ApiPropertyOptional({ format: 'uuid' }),
+    IsOptional(),
+    IsUUID(),
+    __metadata("design:type", String)
+], SendMessageDto.prototype, "clientMessageId", void 0);
 //# sourceMappingURL=send-message.dto.js.map

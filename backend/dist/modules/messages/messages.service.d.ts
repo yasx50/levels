@@ -1,11 +1,21 @@
+import { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ConnectionsService } from '../connections/connections.service.js';
 import { GetMessagesDto } from './dto/get-messages.dto.js';
 import { SendMessageDto } from './dto/send-message.dto.js';
-export declare class MessagesService {
+import { type ChatImageUploadFile } from '../../utils/cloudinary/cloudinary.utility.js';
+export declare class MessagesService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma;
     private readonly connections;
-    constructor(prisma: PrismaService, connections: ConnectionsService);
+    private readonly events;
+    private readonly logger;
+    private readonly uploadAttempts;
+    private uploadRateLimitOperations;
+    private cleanupTimer?;
+    constructor(prisma: PrismaService, connections: ConnectionsService, events: EventEmitter2);
+    onModuleInit(): void;
+    onModuleDestroy(): void;
     sendMessage(authenticatedUserId: string, conversationId: string, dto: SendMessageDto, clientMessageId?: string): Promise<{
         success: boolean;
         message: string;
@@ -32,8 +42,21 @@ export declare class MessagesService {
                 id: string;
                 fileUrl: string;
                 fileType: string | null;
+                fileName: string | null;
+                fileSize: number | null;
+                createdAt: Date;
             }[];
         };
+    }>;
+    uploadAttachments(authenticatedUserId: string, conversationId: string, files: ChatImageUploadFile[]): Promise<{
+        attachments: {
+            id: string;
+            fileUrl: string;
+            fileType: string | null;
+            fileName: string | null;
+            fileSize: number | null;
+            createdAt: Date;
+        }[];
     }>;
     getMessages(authenticatedUserId: string, conversationId: string, dto: GetMessagesDto): Promise<{
         messages: {
@@ -59,6 +82,9 @@ export declare class MessagesService {
                 id: string;
                 fileUrl: string;
                 fileType: string | null;
+                fileName: string | null;
+                fileSize: number | null;
+                createdAt: Date;
             }[];
         }[];
         nextCursor: string | null;
@@ -72,4 +98,13 @@ export declare class MessagesService {
         }[];
     }>;
     private serializeMessage;
+    private serializeAttachment;
+    private matchesMessageRetry;
+    private getSafeFileName;
+    assertUploadRateLimit(userId: string): void;
+    private consumeUploadRateLimit;
+    private getUploadExpiryCutoff;
+    private cleanupExpiredChatImages;
+    private cleanupPendingChatImages;
+    private deleteUploadedChatImages;
 }

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -19,6 +19,7 @@ import { useAuth } from '@/context/AuthContext';
 import { usePublicProfile } from '@/hooks/useProfile';
 import { useSendConnectionRequest } from '@/hooks/useDiscover';
 import { ApiError } from '@/services/api';
+import { createConversation } from '@/services/chat';
 
 export default function UserProfile() {
   const { user } = useAuth();
@@ -112,6 +113,7 @@ export default function UserProfile() {
 
               <ConnectionAction
                 status={profile.connection.status}
+                recipientId={profile.id}
                 accent={theme.accent}
                 loading={connectionRequest.isPending}
                 onConnect={() => {
@@ -254,9 +256,38 @@ function Stat({ value, label, accent }: { value: number; label: string; accent: 
   );
 }
 
-function ConnectionAction({ status, accent, loading, onConnect }: { status: 'none' | 'sent' | 'received' | 'accepted' | 'blocked'; accent: string; loading: boolean; onConnect: () => void }) {
+function ConnectionAction({ status, recipientId, accent, loading, onConnect }: { status: 'none' | 'sent' | 'received' | 'accepted' | 'blocked'; recipientId: string; accent: string; loading: boolean; onConnect: () => void }) {
+  const [conversationError, setConversationError] = useState<string | null>(null);
   if (status === 'accepted') {
-    return <Pressable style={[styles.actionButton, { borderColor: accent }]} onPress={() => router.push('/(tabs)/chat')}><Ionicons color={accent} name="chatbubble-outline" size={16} /><Text style={[styles.actionText, { color: accent }]}>Message</Text></Pressable>;
+    return (
+      <>
+        <Pressable
+          style={[styles.actionButton, { borderColor: accent }]}
+          onPress={async () => {
+            setConversationError(null);
+            try {
+              const conversation = await createConversation(recipientId);
+              router.push({
+                pathname: '/chat/[conversationId]',
+                params: { conversationId: conversation.id },
+              });
+            } catch (error) {
+              setConversationError(
+                error instanceof Error
+                  ? error.message
+                  : 'Unable to open this conversation.',
+              );
+            }
+          }}
+        >
+          <Ionicons color={accent} name="chatbubble-outline" size={16} />
+          <Text style={[styles.actionText, { color: accent }]}>Message</Text>
+        </Pressable>
+        {conversationError ? (
+          <Text style={styles.conversationError}>{conversationError}</Text>
+        ) : null}
+      </>
+    );
   }
   const sent = status === 'sent';
   const received = status === 'received';
@@ -297,6 +328,7 @@ const styles = StyleSheet.create({
   actionButton: { alignItems: 'center', alignSelf: 'stretch', backgroundColor: AuthColors.card, borderRadius: 10, borderWidth: 1, flexDirection: 'row', gap: 7, justifyContent: 'center', marginTop: 12, minHeight: 42 },
   actionMuted: { opacity: 0.7 },
   actionText: { fontSize: 11, fontWeight: '800' },
+  conversationError: { color: '#A12A24', fontSize: 10, marginTop: 7, textAlign: 'center' },
   section: { backgroundColor: AuthColors.card, borderColor: AuthColors.border, borderRadius: 16, borderWidth: 1, marginTop: 12, padding: 15 },
   sectionHeading: { alignItems: 'center', flexDirection: 'row', gap: 8, marginBottom: 10 },
   sectionTitle: { color: AuthColors.text, fontSize: 13, fontWeight: '800' },

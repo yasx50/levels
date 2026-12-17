@@ -65,6 +65,17 @@ export async function getConversations() {
   return response.data;
 }
 
+export async function createConversation(recipientId: string) {
+  const response = await requestApi<{ data: ChatConversation }>(
+    "/api/conversations",
+    {
+      method: "POST",
+      body: { recipientId },
+    },
+  );
+  return response.data;
+}
+
 export async function getConversation(conversationId: string) {
   const response = await requestApi<{
     data: Pick<ChatConversation, "id" | "otherParticipant" | "createdAt">;
@@ -72,12 +83,18 @@ export async function getConversation(conversationId: string) {
   return response.data;
 }
 
-export function getMessages(conversationId: string) {
+export function getMessages(conversationId: string, cursor?: string) {
+  const params = new URLSearchParams({ limit: "20" });
+  if (cursor) {
+    params.set("cursor", cursor);
+  }
   return requestApi<{
     messages: ChatMessage[];
     nextCursor: string | null;
     hasMore: boolean;
-  }>(`/api/conversations/${encodeURIComponent(conversationId)}/messages`);
+  }>(
+    `/api/conversations/${encodeURIComponent(conversationId)}/messages?${params.toString()}`,
+  );
 }
 
 export function sendChatMessage(input: {
