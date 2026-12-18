@@ -6,11 +6,10 @@ import type { DiscoverProject } from '@/types/discover';
 
 type Props = {
   project: DiscoverProject;
-  onOwnerPress: () => void;
   onPress: () => void;
 };
 
-export function ProjectDiscoveryCard({ project, onOwnerPress, onPress }: Props) {
+export function ProjectDiscoveryCard({ project, onPress }: Props) {
   return (
     <View style={styles.card}>
       <Pressable
@@ -39,17 +38,6 @@ export function ProjectDiscoveryCard({ project, onOwnerPress, onPress }: Props) 
       </Pressable>
 
       <View style={styles.footer}>
-        <Pressable
-          accessibilityRole="button"
-          hitSlop={5}
-          style={styles.owner}
-          onPress={onOwnerPress}
-        >
-          <View style={styles.ownerAvatar}>
-            <Text style={styles.ownerInitials}>{project.ownerInitials}</Text>
-          </View>
-          <Text numberOfLines={1} style={styles.ownerName}>{project.ownerName}</Text>
-        </Pressable>
         <View style={styles.contributors}>
           <Ionicons color={AuthColors.secondary} name="people-outline" size={13} />
           <Text style={styles.contributorText}>{project.contributorCount}</Text>
@@ -133,31 +121,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     marginTop: 12,
     paddingTop: 11,
-  },
-  owner: {
-    alignItems: 'center',
-    flex: 1,
-    flexDirection: 'row',
-  },
-  ownerAvatar: {
-    alignItems: 'center',
-    backgroundColor: '#F1E8DF',
-    borderRadius: 14,
-    height: 28,
-    justifyContent: 'center',
-    width: 28,
-  },
-  ownerInitials: {
-    color: AuthColors.primary,
-    fontSize: 8,
-    fontWeight: '800',
-  },
-  ownerName: {
-    color: AuthColors.text,
-    flexShrink: 1,
-    fontSize: 9,
-    fontWeight: '700',
-    marginLeft: 7,
   },
   contributors: {
     alignItems: 'center',

@@ -28,6 +28,7 @@ const messageSelect = {
             id: true,
             name: true,
             avatarUrl: true,
+            image: true,
         },
     },
     sharedProfile: {
@@ -35,6 +36,7 @@ const messageSelect = {
             id: true,
             name: true,
             avatarUrl: true,
+            image: true,
             role: true,
             profileVisibility: true,
         },
@@ -407,13 +409,17 @@ let MessagesService = MessagesService_1 = class MessagesService {
             sharedProfileId: message.sharedProfileId,
             sentAt: message.sentAt,
             readAt: message.readAt,
-            sender: message.sender,
+            sender: {
+                id: message.sender.id,
+                name: message.sender.name,
+                avatarUrl: message.sender.avatarUrl ?? message.sender.image,
+            },
             sharedProfile: message.sharedProfile &&
                 message.sharedProfile.profileVisibility !== Visibility.PRIVATE
                 ? {
                     id: message.sharedProfile.id,
                     name: message.sharedProfile.name,
-                    avatarUrl: message.sharedProfile.avatarUrl,
+                    avatarUrl: message.sharedProfile.avatarUrl ?? message.sharedProfile.image,
                     role: message.sharedProfile.role,
                 }
                 : null,

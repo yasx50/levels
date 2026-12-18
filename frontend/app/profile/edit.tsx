@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { router, usePreventRemove } from 'expo-router';
+import { usePreventRemove } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -20,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProfileAvatar } from '@/components/profile/ProfileSections';
 import { AuthColors } from '@/constants/theme';
 import { useProfile, useUpdateProfile } from '@/hooks/useProfile';
+import { useAppBack } from '@/hooks/useAppBack';
 import { ProfileUpdateError } from '@/services/profile';
 import type { UserImageInput } from '@/services/users';
 import type {
@@ -94,6 +95,7 @@ function profileToForm(profile: UserProfile): EditForm {
 }
 
 export default function EditProfile() {
+  const goBack = useAppBack('/(tabs)/profile');
   const { data, isPending, error } = useProfile();
   const updateProfile = useUpdateProfile();
   const initialProfile = data ?? null;
@@ -278,7 +280,7 @@ export default function EditProfile() {
       setRemovePhoto(false);
       disableRemovalPrevention();
       Alert.alert('Profile updated', 'Your profile changes have been saved.');
-      router.back();
+      goBack();
     } catch (saveError) {
       setFormError(
         saveError instanceof ProfileUpdateError
@@ -324,7 +326,7 @@ export default function EditProfile() {
           accessibilityRole="button"
           hitSlop={8}
           style={styles.backButton}
-          onPress={() => router.back()}
+          onPress={goBack}
         >
           <Ionicons color={AuthColors.text} name="chevron-back" size={21} />
           <Text style={styles.backLabel}>Profile</Text>

@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -16,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AuthColors } from '@/constants/theme';
+import { useAppBack } from '@/hooks/useAppBack';
 import { useCreateSkill, useSkills, useSkillSuggestions } from '@/hooks/useSkills';
 import {
   SKILL_CATEGORIES,
@@ -32,6 +32,7 @@ const PROFICIENCY_LEVELS: ProficiencyLevel[] = [
 ];
 
 export default function AddSkill() {
+  const goBack = useAppBack('/(tabs)/skills');
   const [name, setName] = useState('');
   const [category, setCategory] = useState<SkillCategory | null>(null);
   const [years, setYears] = useState('0');
@@ -112,7 +113,7 @@ export default function AddSkill() {
     try {
       await createSkill.mutateAsync(input);
       Alert.alert('Skill added', `${trimmedName} is now part of your profile.`);
-      router.back();
+      goBack();
     } catch (error) {
       setFormError(
         error instanceof Error
@@ -134,7 +135,7 @@ export default function AddSkill() {
             accessibilityRole="button"
             hitSlop={8}
             style={styles.closeButton}
-            onPress={() => router.back()}
+            onPress={goBack}
           >
             <Ionicons color={AuthColors.text} name="close" size={22} />
           </Pressable>

@@ -39,29 +39,14 @@ const TABS: { id: DiscoverTab; label: string }[] = [
 
 export default function Discover() {
   const { user } = useAuth();
-  const discovery = useDiscoveryFeed(user?.id ?? '');
   const evidenceQuery = useDiscoverEvidence();
   const [activeTab, setActiveTab] = useState<DiscoverTab>('people');
   const [search, setSearch] = useState('');
   const [skillDetailNotice, setSkillDetailNotice] = useState<string | null>(null);
+  const discovery = useDiscoveryFeed(user?.id ?? '', search);
 
-  const normalizedSearch = search.trim().toLowerCase();
-  const people = useMemo(() => {
-    const availablePeople = discovery.data?.people ?? [];
-    if (!normalizedSearch) return availablePeople;
-    return availablePeople.filter((person) =>
-      [
-        person.name,
-        person.username ?? '',
-        person.designation,
-        person.description,
-        ...person.skills,
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(normalizedSearch),
-    );
-  }, [discovery.data?.people, normalizedSearch]);
+  const normalizedSearch = search.trim().replace(/\s+/g, ' ').toLowerCase();
+  const people = discovery.data?.pages.flatMap((page) => page.people) ?? [];
   const skills = useMemo(() => {
     if (!normalizedSearch) return mockDiscoverSkills;
     return mockDiscoverSkills.filter((skill) =>
@@ -109,7 +94,7 @@ export default function Discover() {
           : evidence.length;
 
   const openSuggestedSkill = (skillName: string) => {
-    const ownerSkill = discovery.data?.people
+    const ownerSkill = people
       .flatMap((person) =>
         (person.skillDetails ?? [])
           .filter(
@@ -260,21 +245,37 @@ export default function Discover() {
                   <Pressable
                     accessibilityRole="button"
                     hitSlop={6}
-                    onPress={() => router.push('/discover/people')}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/discover/people',
+                        params: search.trim() ? { query: search.trim() } : {},
+                      })
+                    }
                   >
                     <Text style={styles.viewAll}>View all people</Text>
                   </Pressable>
                 </View>
                 {people.length > 0 ? (
-                  <DiscoveryPeopleList
-                    people={people}
-                    receivedUserIds={discovery.data?.receivedUserIds ?? []}
-                    sentUserIds={discovery.data?.sentUserIds ?? []}
-                    acceptedUserIds={discovery.data?.acceptedUserIds ?? []}
-                  />
+                  <>
+                    <DiscoveryPeopleList people={people} />
+                    {discovery.hasNextPage ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={discovery.isFetchingNextPage}
+                        style={styles.loadMoreButton}
+                        onPress={() => void discovery.fetchNextPage()}
+                      >
+                        {discovery.isFetchingNextPage ? (
+                          <ActivityIndicator color={AuthColors.primary} />
+                        ) : (
+                          <Text style={styles.viewAll}>Load more people</Text>
+                        )}
+                      </Pressable>
+                    ) : null}
+                  </>
                 ) : (
                   <EmptyState
-                    isEmpty={discovery.data?.people.length === 0}
+                    isEmpty={!normalizedSearch}
                     query={search}
                   />
                 )}
@@ -315,12 +316,6 @@ export default function Discover() {
                     <ProjectDiscoveryCard
                       key={project.id}
                       project={project}
-                      onOwnerPress={() =>
-                        router.push({
-                          pathname: '/users/[userId]',
-                          params: { userId: project.ownerId },
-                        })
-                      }
                       onPress={() =>
                         router.push({
                           pathname: '/projects/[projectId]',
@@ -693,5 +688,14 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     marginBottom: 10,
     textAlign: 'center',
+  },
+  loadMoreButton: {
+    alignItems: 'center',
+    borderColor: AuthColors.border,
+    borderRadius: 10,
+    borderWidth: 1,
+    justifyContent: 'center',
+    marginBottom: 12,
+    minHeight: 42,
   },
 });

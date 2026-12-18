@@ -7,17 +7,9 @@ import type { DiscoverPerson } from '@/types/discover';
 
 type Props = {
   people: DiscoverPerson[];
-  sentUserIds: string[];
-  receivedUserIds: string[];
-  acceptedUserIds: string[];
 };
 
-export function DiscoveryPeopleList({
-  people,
-  sentUserIds,
-  receivedUserIds,
-  acceptedUserIds,
-}: Props) {
+export function DiscoveryPeopleList({ people }: Props) {
   const connectionRequest = useSendConnectionRequest();
   const [pendingConnections, setPendingConnections] = useState<
     Record<string, boolean>
@@ -25,22 +17,24 @@ export function DiscoveryPeopleList({
   const [connectionErrors, setConnectionErrors] = useState<
     Record<string, string>
   >({});
+  const [confirmedConnections, setConfirmedConnections] = useState<
+    Record<string, boolean>
+  >({});
   const inFlightConnections = useRef(new Set<string>());
+  const connectionStatuses = new Map(
+    people.map((person) => [person.id, person.connectionStatus ?? 'none'] as const),
+  );
 
   function getConnectionStatus(personId: string) {
     if (pendingConnections[personId]) return 'loading' as const;
-    if (acceptedUserIds.includes(personId)) return 'accepted' as const;
-    if (sentUserIds.includes(personId)) return 'sent' as const;
-    if (receivedUserIds.includes(personId)) return 'received' as const;
-    return 'none' as const;
+    if (confirmedConnections[personId]) return 'sent' as const;
+    return connectionStatuses.get(personId) ?? 'none';
   }
 
   async function connectToPerson(personId: string) {
     if (
       inFlightConnections.current.has(personId) ||
-      sentUserIds.includes(personId) ||
-      receivedUserIds.includes(personId) ||
-      acceptedUserIds.includes(personId)
+      getConnectionStatus(personId) !== 'none'
     ) {
       return;
     }
@@ -50,6 +44,7 @@ export function DiscoveryPeopleList({
     setConnectionErrors((current) => ({ ...current, [personId]: '' }));
     try {
       await connectionRequest.mutateAsync(personId);
+      setConfirmedConnections((current) => ({ ...current, [personId]: true }));
     } catch (error) {
       setConnectionErrors((current) => ({
         ...current,

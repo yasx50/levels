@@ -39,6 +39,7 @@ const messageSelect = {
       id: true,
       name: true,
       avatarUrl: true,
+      image: true,
     },
   },
   sharedProfile: {
@@ -46,6 +47,7 @@ const messageSelect = {
       id: true,
       name: true,
       avatarUrl: true,
+      image: true,
       role: true,
       profileVisibility: true,
     },
@@ -554,11 +556,17 @@ export class MessagesService implements OnModuleInit, OnModuleDestroy {
     sharedProfileId: string | null;
     sentAt: Date;
     readAt: Date | null;
-    sender: { id: string; name: string; avatarUrl: string | null };
+    sender: {
+      id: string;
+      name: string;
+      avatarUrl: string | null;
+      image: string | null;
+    };
     sharedProfile: {
       id: string;
       name: string;
       avatarUrl: string | null;
+      image: string | null;
       role: string | null;
       profileVisibility: Visibility;
     } | null;
@@ -580,14 +588,19 @@ export class MessagesService implements OnModuleInit, OnModuleDestroy {
       sharedProfileId: message.sharedProfileId,
       sentAt: message.sentAt,
       readAt: message.readAt,
-      sender: message.sender,
+      sender: {
+        id: message.sender.id,
+        name: message.sender.name,
+        avatarUrl: message.sender.avatarUrl ?? message.sender.image,
+      },
       sharedProfile:
         message.sharedProfile &&
         message.sharedProfile.profileVisibility !== Visibility.PRIVATE
           ? {
               id: message.sharedProfile.id,
               name: message.sharedProfile.name,
-              avatarUrl: message.sharedProfile.avatarUrl,
+              avatarUrl:
+                message.sharedProfile.avatarUrl ?? message.sharedProfile.image,
               role: message.sharedProfile.role,
             }
           : null,

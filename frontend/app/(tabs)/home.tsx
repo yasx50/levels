@@ -21,6 +21,7 @@ import { useDiscoveryFeed } from '@/hooks/useDiscover';
 export default function Home() {
   const { user } = useAuth();
   const discovery = useDiscoveryFeed(user?.id ?? '');
+  const people = discovery.data?.pages.flatMap((page) => page.people) ?? [];
   const firstName = user?.name.trim().split(/\s+/)[0];
 
   return (
@@ -85,18 +86,29 @@ export default function Home() {
           </View>
         )}
 
-        {discovery.data?.people.length ? (
-          <DiscoveryPeopleList
-            people={discovery.data.people}
-            receivedUserIds={discovery.data.receivedUserIds}
-            sentUserIds={discovery.data.sentUserIds}
-            acceptedUserIds={discovery.data.acceptedUserIds}
-          />
+        {people.length ? (
+          <>
+            <DiscoveryPeopleList people={people} />
+            {discovery.hasNextPage ? (
+              <Pressable
+                accessibilityRole="button"
+                disabled={discovery.isFetchingNextPage}
+                style={styles.loadMoreButton}
+                onPress={() => void discovery.fetchNextPage()}
+              >
+                {discovery.isFetchingNextPage ? (
+                  <ActivityIndicator color={AuthColors.primary} />
+                ) : (
+                  <Text style={styles.viewAll}>Load more people</Text>
+                )}
+              </Pressable>
+            ) : null}
+          </>
         ) : null}
 
         {!discovery.isPending &&
         !discovery.isError &&
-        discovery.data?.people.length === 0 && (
+        discovery.data?.pages[0]?.people.length === 0 && (
           <View style={styles.statePanel}>
             <Ionicons
               color={AuthColors.primary}
@@ -118,6 +130,15 @@ const styles = StyleSheet.create({
   safeArea: {
     backgroundColor: AuthColors.background,
     flex: 1,
+  },
+  loadMoreButton: {
+    alignItems: 'center',
+    borderColor: AuthColors.border,
+    borderRadius: 10,
+    borderWidth: 1,
+    justifyContent: 'center',
+    marginBottom: 12,
+    minHeight: 42,
   },
   content: {
     alignSelf: 'center',

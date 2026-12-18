@@ -5,14 +5,20 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
     return c > 3 && r && Object.defineProperty(target, key, r), r;
 };
 import { Module } from '@nestjs/common';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { AuthModule } from '../auth/auth.module.js';
 import { DiscoveryController } from './discovery.controller.js';
 import { DiscoveryService } from './discovery.service.js';
 let DiscoveryModule = class DiscoveryModule {
 };
 DiscoveryModule = __decorate([
     Module({
+        imports: [
+            AuthModule,
+            ThrottlerModule.forRoot([{ ttl: 60_000, limit: 30 }]),
+        ],
         controllers: [DiscoveryController],
-        providers: [DiscoveryService]
+        providers: [DiscoveryService],
     })
 ], DiscoveryModule);
 export { DiscoveryModule };

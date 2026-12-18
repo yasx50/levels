@@ -1,28 +1,16 @@
-// Temporary presentation model for the Connections screen; not a backend contract.
-export type MockConnection = {
+export type ConnectionCardData = {
   id: string;
   name: string;
   initials: string;
   role: string;
-  company: string;
   bio: string;
+  location: string | null;
   connectedAt: string;
-  lastActive: string;
-  mutualConnections: number;
-  color: string;
-  avatarUrl?: string;
+  avatarUrl: string | null;
 };
 
-export type MockConnectionRequest = MockConnection & {
+export type ConnectionRequestCardData = ConnectionCardData & {
   requestedAt: string;
-};
-
-export type MockConnectionData = {
-  connections: MockConnection[];
-  incomingRequests: MockConnectionRequest[];
-  outgoingRequests: MockConnectionRequest[];
-  followingIds: string[];
-  suggestions: MockConnection[];
 };
 
 export type ConnectionStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'BLOCKED';
@@ -34,6 +22,8 @@ export type ConnectionProfile = {
   image?: string | null;
   field?: string | null;
   role?: string | null;
+  bio?: string | null;
+  location?: string | null;
 };
 
 export type ConnectionRequestRecord = {

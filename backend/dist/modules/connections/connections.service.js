@@ -17,6 +17,10 @@ const profileSelect = {
     image: true,
     field: true,
     role: true,
+    bio: true,
+    location: true,
+    locationVisible: true,
+    profileVisibility: true,
 };
 const responseTargetSelect = {
     id: true,
@@ -73,7 +77,10 @@ let ConnectionsService = class ConnectionsService {
         return {
             success: true,
             message: 'Received connection requests retrieved successfully',
-            data: requests,
+            data: requests.map((request) => ({
+                ...request,
+                requester: this.serializeProfile(request.requester, false),
+            })),
         };
     }
     async getSentRequests(userId) {
@@ -93,7 +100,10 @@ let ConnectionsService = class ConnectionsService {
         return {
             success: true,
             message: 'Sent connection requests retrieved successfully',
-            data: requests,
+            data: requests.map((request) => ({
+                ...request,
+                recipient: this.serializeProfile(request.recipient, false),
+            })),
         };
     }
     async getAcceptedRequests(userId) {
@@ -117,7 +127,27 @@ let ConnectionsService = class ConnectionsService {
         return {
             success: true,
             message: 'Accepted connections retrieved successfully',
-            data: requests,
+            data: requests.map((request) => ({
+                ...request,
+                requester: this.serializeProfile(request.requester, true),
+                recipient: this.serializeProfile(request.recipient, true),
+            })),
+        };
+    }
+    serializeProfile(profile, isAcceptedConnection) {
+        const { locationVisible, location, profileVisibility, role, field, bio, ...identity } = profile;
+        const canViewProfile = profileVisibility === 'PUBLIC' ||
+            (profileVisibility === 'CONNECTIONS_ONLY' && isAcceptedConnection);
+        return {
+            ...identity,
+            ...(canViewProfile
+                ? {
+                    role,
+                    field,
+                    bio,
+                    ...(locationVisible ? { location } : {}),
+                }
+                : {}),
         };
     }
     async acceptRequest(connectionId, userId) {

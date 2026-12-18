@@ -12,7 +12,13 @@ const participantSelect = {
   id: true,
   name: true,
   avatarUrl: true,
+  image: true,
   role: true,
+  field: true,
+  bio: true,
+  location: true,
+  locationVisible: true,
+  availability: true,
   profileVisibility: true,
   levelNumber: true,
   level: { select: { name: true } },
@@ -202,7 +208,13 @@ export class ConversationsService {
         id: string;
         name: string;
         avatarUrl: string | null;
+        image: string | null;
         role: string | null;
+        field: string | null;
+        bio: string | null;
+        location: string | null;
+        locationVisible: boolean;
+        availability: string | null;
         profileVisibility: Visibility;
         levelNumber: number;
         level: { name: string };
@@ -211,7 +223,13 @@ export class ConversationsService {
         id: string;
         name: string;
         avatarUrl: string | null;
+        image: string | null;
         role: string | null;
+        field: string | null;
+        bio: string | null;
+        location: string | null;
+        locationVisible: boolean;
+        availability: string | null;
         profileVisibility: Visibility;
         levelNumber: number;
         level: { name: string };
@@ -235,8 +253,15 @@ export class ConversationsService {
       otherParticipant: {
         id: participant.id,
         name: visible ? participant.name : null,
-        avatarUrl: visible ? participant.avatarUrl : null,
+        avatarUrl: visible
+          ? participant.avatarUrl ?? participant.image
+          : null,
         role: visible ? participant.role : null,
+        field: visible ? participant.field : null,
+        bio: visible ? participant.bio : null,
+        location:
+          visible && participant.locationVisible ? participant.location : null,
+        availability: visible ? participant.availability : null,
         level: visible
           ? {
               number: participant.levelNumber,

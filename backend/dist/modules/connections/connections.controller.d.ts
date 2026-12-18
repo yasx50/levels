@@ -18,68 +18,104 @@ export declare class ConnectionsController {
         success: boolean;
         message: string;
         data: {
-            id: string;
-            createdAt: Date;
-            status: import("@prisma/client").$Enums.ConnectionStatus;
-            requesterId: string;
-            recipientId: string;
-            respondedAt: Date | null;
-            requester: {
+            requester: Omit<{
                 id: string;
                 name: string;
                 image: string | null;
+                bio: string | null;
                 field: string | null;
                 role: string | null;
+                location: string | null;
+                locationVisible: boolean;
                 avatarUrl: string | null;
+                profileVisibility: import("@prisma/client").$Enums.Visibility;
+            }, "bio" | "field" | "role" | "location" | "locationVisible" | "profileVisibility"> & {
+                location?: string | null | undefined;
+                role?: string | null | undefined;
+                field?: string | null | undefined;
+                bio?: string | null | undefined;
             };
+            id: string;
+            createdAt: Date;
+            status: import("@prisma/client").$Enums.ConnectionStatus;
+            recipientId: string;
+            requesterId: string;
+            respondedAt: Date | null;
         }[];
     }>;
     getSentRequests(request: AuthenticatedRequest): Promise<{
         success: boolean;
         message: string;
         data: {
-            id: string;
-            createdAt: Date;
-            status: import("@prisma/client").$Enums.ConnectionStatus;
-            requesterId: string;
-            recipientId: string;
-            respondedAt: Date | null;
-            recipient: {
+            recipient: Omit<{
                 id: string;
                 name: string;
                 image: string | null;
+                bio: string | null;
                 field: string | null;
                 role: string | null;
+                location: string | null;
+                locationVisible: boolean;
                 avatarUrl: string | null;
+                profileVisibility: import("@prisma/client").$Enums.Visibility;
+            }, "bio" | "field" | "role" | "location" | "locationVisible" | "profileVisibility"> & {
+                location?: string | null | undefined;
+                role?: string | null | undefined;
+                field?: string | null | undefined;
+                bio?: string | null | undefined;
             };
+            id: string;
+            createdAt: Date;
+            status: import("@prisma/client").$Enums.ConnectionStatus;
+            recipientId: string;
+            requesterId: string;
+            respondedAt: Date | null;
         }[];
     }>;
     getAcceptedRequests(request: AuthenticatedRequest): Promise<{
         success: boolean;
         message: string;
         data: {
+            requester: Omit<{
+                id: string;
+                name: string;
+                image: string | null;
+                bio: string | null;
+                field: string | null;
+                role: string | null;
+                location: string | null;
+                locationVisible: boolean;
+                avatarUrl: string | null;
+                profileVisibility: import("@prisma/client").$Enums.Visibility;
+            }, "bio" | "field" | "role" | "location" | "locationVisible" | "profileVisibility"> & {
+                location?: string | null | undefined;
+                role?: string | null | undefined;
+                field?: string | null | undefined;
+                bio?: string | null | undefined;
+            };
+            recipient: Omit<{
+                id: string;
+                name: string;
+                image: string | null;
+                bio: string | null;
+                field: string | null;
+                role: string | null;
+                location: string | null;
+                locationVisible: boolean;
+                avatarUrl: string | null;
+                profileVisibility: import("@prisma/client").$Enums.Visibility;
+            }, "bio" | "field" | "role" | "location" | "locationVisible" | "profileVisibility"> & {
+                location?: string | null | undefined;
+                role?: string | null | undefined;
+                field?: string | null | undefined;
+                bio?: string | null | undefined;
+            };
             id: string;
             createdAt: Date;
             status: import("@prisma/client").$Enums.ConnectionStatus;
-            requesterId: string;
             recipientId: string;
+            requesterId: string;
             respondedAt: Date | null;
-            requester: {
-                id: string;
-                name: string;
-                image: string | null;
-                field: string | null;
-                role: string | null;
-                avatarUrl: string | null;
-            };
-            recipient: {
-                id: string;
-                name: string;
-                image: string | null;
-                field: string | null;
-                role: string | null;
-                avatarUrl: string | null;
-            };
         }[];
     }>;
     acceptRequest(id: string, request: AuthenticatedRequest): Promise<{
@@ -89,8 +125,8 @@ export declare class ConnectionsController {
             id: string;
             createdAt: Date;
             status: import("@prisma/client").$Enums.ConnectionStatus;
-            requesterId: string;
             recipientId: string;
+            requesterId: string;
             respondedAt: Date | null;
         };
     }>;
@@ -101,8 +137,8 @@ export declare class ConnectionsController {
             id: string;
             createdAt: Date;
             status: import("@prisma/client").$Enums.ConnectionStatus;
-            requesterId: string;
             recipientId: string;
+            requesterId: string;
             respondedAt: Date | null;
         };
     }>;

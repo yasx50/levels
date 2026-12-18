@@ -339,8 +339,69 @@ let UsersService = class UsersService {
             })),
         };
     }
-    findAll() {
-        return this.prisma.user.findMany({
+    async findAll(viewerId) {
+        const users = await this.prisma.user.findMany({
+            where: {
+                OR: [
+                    {
+                        OR: [
+                            { id: viewerId },
+                            {
+                                AND: [
+                                    {
+                                        OR: [
+                                            { profileVisibility: 'PUBLIC' },
+                                            {
+                                                profileVisibility: 'CONNECTIONS_ONLY',
+                                                OR: [
+                                                    {
+                                                        connectionsSent: {
+                                                            some: {
+                                                                recipientId: viewerId,
+                                                                status: 'ACCEPTED',
+                                                            },
+                                                        },
+                                                    },
+                                                    {
+                                                        connectionsReceived: {
+                                                            some: {
+                                                                requesterId: viewerId,
+                                                                status: 'ACCEPTED',
+                                                            },
+                                                        },
+                                                    },
+                                                ],
+                                            },
+                                        ],
+                                    },
+                                    {
+                                        NOT: {
+                                            OR: [
+                                                {
+                                                    connectionsSent: {
+                                                        some: {
+                                                            recipientId: viewerId,
+                                                            status: 'BLOCKED',
+                                                        },
+                                                    },
+                                                },
+                                                {
+                                                    connectionsReceived: {
+                                                        some: {
+                                                            requesterId: viewerId,
+                                                            status: 'BLOCKED',
+                                                        },
+                                                    },
+                                                },
+                                            ],
+                                        },
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
             select: {
                 id: true,
                 name: true,
@@ -351,6 +412,7 @@ let UsersService = class UsersService {
                 location: true,
                 locationVisible: true,
                 avatarUrl: true,
+                image: true,
                 profileVisibility: true,
                 levelNumber: true,
                 level: {
@@ -362,6 +424,11 @@ let UsersService = class UsersService {
                 createdAt: true,
             },
         });
+        return users.map(({ image, ...user }) => ({
+            ...user,
+            avatarUrl: user.avatarUrl ?? image,
+            location: user.id === viewerId || user.locationVisible ? user.location : null,
+        }));
     }
     async findPublicProfile(id, viewerId) {
         const user = await this.prisma.user.findUnique({
@@ -450,7 +517,7 @@ let UsersService = class UsersService {
             id: user.id,
             name: user.name,
             image: user.image,
-            avatarUrl: user.avatarUrl,
+            avatarUrl: user.avatarUrl ?? user.image,
             userType: user.userType,
             role: user.role,
             designation: user.role || user.field || this.formatUserType(user.userType),

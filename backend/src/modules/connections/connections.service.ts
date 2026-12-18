@@ -21,6 +21,10 @@ const profileSelect = {
   image: true,
   field: true,
   role: true,
+  bio: true,
+  location: true,
+  locationVisible: true,
+  profileVisibility: true,
 } satisfies Prisma.UserSelect;
 
 const responseTargetSelect = {
@@ -88,7 +92,10 @@ export class ConnectionsService {
     return {
       success: true,
       message: 'Received connection requests retrieved successfully',
-      data: requests,
+      data: requests.map((request) => ({
+        ...request,
+        requester: this.serializeProfile(request.requester, false),
+      })),
     };
   }
 
@@ -110,7 +117,10 @@ export class ConnectionsService {
     return {
       success: true,
       message: 'Sent connection requests retrieved successfully',
-      data: requests,
+      data: requests.map((request) => ({
+        ...request,
+        recipient: this.serializeProfile(request.recipient, false),
+      })),
     };
   }
 
@@ -136,7 +146,50 @@ export class ConnectionsService {
     return {
       success: true,
       message: 'Accepted connections retrieved successfully',
-      data: requests,
+      data: requests.map((request) => ({
+        ...request,
+        requester: this.serializeProfile(request.requester, true),
+        recipient: this.serializeProfile(request.recipient, true),
+      })),
+    };
+  }
+
+  private serializeProfile<
+    T extends {
+      location: string | null;
+      locationVisible: boolean;
+      profileVisibility: 'PUBLIC' | 'PRIVATE' | 'CONNECTIONS_ONLY';
+      role: string | null;
+      field: string | null;
+      bio: string | null;
+    },
+  >(
+    profile: T,
+    isAcceptedConnection: boolean,
+  ) {
+    const {
+      locationVisible,
+      location,
+      profileVisibility,
+      role,
+      field,
+      bio,
+      ...identity
+    } = profile;
+    const canViewProfile =
+      profileVisibility === 'PUBLIC' ||
+      (profileVisibility === 'CONNECTIONS_ONLY' && isAcceptedConnection);
+
+    return {
+      ...identity,
+      ...(canViewProfile
+        ? {
+            role,
+            field,
+            bio,
+            ...(locationVisible ? { location } : {}),
+          }
+        : {}),
     };
   }
 

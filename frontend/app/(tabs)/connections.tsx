@@ -23,25 +23,17 @@ import {
   useOutgoingConnectionRequests,
   useRejectConnectionRequest,
 } from '@/hooks/useConnections';
-import {
-  cloneMockConnections,
-  initialMockConnections,
-} from '@/services/connections.mock';
 import type {
+  ConnectionCardData,
   ConnectionProfile,
   ConnectionRequestRecord,
-  MockConnection,
-  MockConnectionData,
-  MockConnectionRequest,
+  ConnectionRequestCardData,
 } from '@/types/connections';
 
 type MainTab = 'connections' | 'requests' | 'following';
 type RequestTab = 'incoming' | 'outgoing';
 
 export default function Connections() {
-  const [data, setData] = useState<MockConnectionData>(() =>
-    cloneMockConnections(initialMockConnections),
-  );
   const { user } = useAuth();
   const accepted = useConnections();
   const incoming = useIncomingConnectionRequests();
@@ -60,14 +52,14 @@ export default function Connections() {
   const incomingPeople = useMemo(
     () =>
       (incoming.data ?? []).map((request) =>
-        toMockRequest(request, request.requester),
+        toConnectionRequestCard(request, request.requester),
       ),
     [incoming.data],
   );
   const outgoingPeople = useMemo(
     () =>
       (outgoing.data ?? []).map((request) =>
-        toMockRequest(request, request.recipient),
+        toConnectionRequestCard(request, request.recipient),
       ),
     [outgoing.data],
   );
@@ -78,16 +70,9 @@ export default function Connections() {
           connection.requesterId === user?.id
             ? connection.recipient
             : connection.requester;
-        return toMockConnection(connection, profile);
+        return toConnectionCard(connection, profile);
       }),
     [accepted.data, user?.id],
-  );
-  const following = useMemo(
-    () => data.connections.concat(data.suggestions).filter((person, index, list) =>
-      data.followingIds.includes(person.id) &&
-      list.findIndex((candidate) => candidate.id === person.id) === index,
-    ),
-    [data],
   );
   const visibleConnections = useMemo(() => {
     const people = recentOnly
@@ -100,16 +85,9 @@ export default function Connections() {
       requestTab === 'incoming' ? incomingPeople : outgoingPeople;
     return requests.filter((person) => matchesSearch(person, normalizedSearch));
   }, [incomingPeople, outgoingPeople, normalizedSearch, requestTab]);
-  const visibleFollowing = useMemo(() => {
-    const followedIds = new Set(following.map((person) => person.id));
-    const people =
-      mainTab === 'following'
-        ? following.concat(data.suggestions.filter((person) => !followedIds.has(person.id)))
-        : following;
-    return people.filter((person) => matchesSearch(person, normalizedSearch));
-  }, [data.suggestions, following, mainTab, normalizedSearch]);
+  const visibleFollowing: ConnectionCardData[] = [];
 
-  async function acceptRequest(request: MockConnectionRequest) {
+  async function acceptRequest(request: ConnectionRequestCardData) {
     if (processingRef.current.has(request.id)) return;
     processingRef.current.add(request.id);
     setProcessingIds(new Set(processingRef.current));
@@ -147,7 +125,7 @@ export default function Connections() {
     }
   }
 
-  function confirmBlock(request: MockConnectionRequest) {
+  function confirmBlock(request: ConnectionRequestCardData) {
     Alert.alert(
       'Block user?',
       'Blocking is separate from rejecting a connection request. This backend does not currently expose a block endpoint.',
@@ -164,15 +142,6 @@ export default function Connections() {
         },
       ],
     );
-  }
-
-  function toggleFollowing(personId: string) {
-    setData((current) => ({
-      ...current,
-      followingIds: current.followingIds.includes(personId)
-        ? current.followingIds.filter((id) => id !== personId)
-        : [...current.followingIds, personId],
-    }));
   }
 
   const pendingCount = incomingPeople.length + outgoingPeople.length;
@@ -228,7 +197,7 @@ export default function Connections() {
           <StatCard
             icon="heart-outline"
             label="Following"
-            value={data.followingIds.length}
+            value={0}
           />
         </View>
 
@@ -248,7 +217,7 @@ export default function Connections() {
           <MainTabButton
             active={mainTab === 'following'}
             label="Following"
-            count={data.followingIds.length}
+            count={0}
             onPress={() => setMainTab('following')}
           />
         </View>
@@ -361,7 +330,7 @@ export default function Connections() {
                     person={person}
                     expanded={expandedId === person.id}
                     subtitle={person.role}
-                    meta={`Connected ${person.connectedAt} · ${person.lastActive}`}
+                    meta={`Connected ${person.connectedAt}`}
                     onPress={() =>
                       setExpandedId((current) => (current === person.id ? null : person.id))
                     }
@@ -373,7 +342,7 @@ export default function Connections() {
                   title={normalizedSearch ? 'No people found' : 'No connections yet'}
                   description={
                     normalizedSearch
-                      ? 'Try another name, role, or company.'
+                      ? 'Try another name, role, bio, or location.'
                       : 'Your new connections will show up here.'
                 }
                 />
@@ -387,7 +356,7 @@ export default function Connections() {
                     person={person}
                     expanded={expandedId === person.id}
                     subtitle={person.role}
-                    meta={`${requestTab === 'incoming' ? 'Received' : 'Sent'} ${person.requestedAt} · ${person.mutualConnections} mutual`}
+                    meta={`${requestTab === 'incoming' ? 'Received' : 'Sent'} ${person.requestedAt}`}
                     onPress={() =>
                       setExpandedId((current) => (current === person.id ? null : person.id))
                     }
@@ -436,7 +405,7 @@ export default function Connections() {
                   }
                   description={
                     normalizedSearch
-                      ? 'Try another name, role, or company.'
+                      ? 'Try another name, role, bio, or location.'
                       : requestTab === 'incoming'
                         ? 'New connection requests will appear here.'
                         : 'Requests you send will appear here.'
@@ -446,55 +415,28 @@ export default function Connections() {
 
             {mainTab === 'following' &&
               (visibleFollowing.length > 0 ? (
-                visibleFollowing.map((person) => {
-                  const isFollowing = data.followingIds.includes(person.id);
-                  return (
-                    <PersonCard
-                      key={person.id}
-                      person={person}
-                      expanded={expandedId === person.id}
-                      subtitle={person.role}
-                      meta={`${person.mutualConnections} mutual connections · ${person.lastActive}`}
-                      onPress={() =>
-                        setExpandedId((current) =>
-                          current === person.id ? null : person.id,
-                        )
-                      }
-                    >
-                      <Pressable
-                        accessibilityRole="button"
-                        style={({ pressed }) => [
-                          styles.followButton,
-                          isFollowing && styles.followingButton,
-                          pressed && styles.pressed,
-                        ]}
-                        onPress={() => toggleFollowing(person.id)}
-                      >
-                        <Ionicons
-                          color={isFollowing ? AuthColors.secondary : AuthColors.card}
-                          name={isFollowing ? 'checkmark' : 'add'}
-                          size={16}
-                        />
-                        <Text
-                          style={[
-                            styles.followButtonText,
-                            isFollowing && styles.followingButtonText,
-                          ]}
-                        >
-                          {isFollowing ? 'Following' : 'Follow'}
-                        </Text>
-                      </Pressable>
-                    </PersonCard>
-                  );
-                })
+                visibleFollowing.map((person) => (
+                  <PersonCard
+                    key={person.id}
+                    person={person}
+                    expanded={expandedId === person.id}
+                    subtitle={person.role}
+                    meta={person.connectedAt}
+                    onPress={() =>
+                      setExpandedId((current) =>
+                        current === person.id ? null : person.id,
+                      )
+                    }
+                  />
+                ))
               ) : (
                 <EmptyState
                   icon={normalizedSearch ? 'search-outline' : 'heart-outline'}
-                  title={normalizedSearch ? 'No people found' : 'No people to show'}
+                  title={normalizedSearch ? 'No people found' : 'Following is unavailable'}
                   description={
                     normalizedSearch
-                      ? 'Try another name, role, or company.'
-                      : 'Suggested people will appear here.'
+                      ? 'Try another name, role, or location.'
+                      : 'Following is not supported by the current account and connection model.'
                   }
                 />
               ))}
@@ -524,51 +466,47 @@ function formatRequestDate(value: string) {
   });
 }
 
-function toMockRequest(
+function toConnectionRequestCard(
   request: ConnectionRequestRecord,
   profile: ConnectionProfile | undefined,
-): MockConnectionRequest {
+): ConnectionRequestCardData {
   const name = profile?.name?.trim() || 'Member';
   return {
     id: request.id,
     name,
     initials: getInitials(name) || 'M',
     role: profile?.role || profile?.field || 'Skill Evolution Network member',
-    company: '',
-    bio: '',
+    bio: profile?.bio || '',
+    location: profile?.location ?? null,
     connectedAt: '',
-    lastActive: '',
-    mutualConnections: 0,
-    color: '#F1E8DF',
-    avatarUrl: profile?.avatarUrl || profile?.image || undefined,
+    avatarUrl: profile?.avatarUrl || profile?.image || null,
     requestedAt: formatRequestDate(request.createdAt),
   };
 }
 
-function toMockConnection(
+function toConnectionCard(
   connection: ConnectionRequestRecord,
   profile: ConnectionProfile | undefined,
-): MockConnection {
+): ConnectionCardData {
   const name = profile?.name?.trim() || 'Member';
   return {
     id: profile?.id || connection.recipientId,
     name,
     initials: getInitials(name) || 'M',
     role: profile?.role || profile?.field || 'Skill Evolution Network member',
-    company: '',
-    bio: '',
+    bio: profile?.bio || '',
+    location: profile?.location ?? null,
     connectedAt: formatRequestDate(connection.respondedAt ?? connection.createdAt),
-    lastActive: 'Recently active',
-    mutualConnections: 0,
-    color: '#F1E8DF',
-    avatarUrl: profile?.avatarUrl || profile?.image || undefined,
+    avatarUrl: profile?.avatarUrl || profile?.image || null,
   };
 }
 
-function matchesSearch(person: MockConnection, query: string) {
+function matchesSearch(person: ConnectionCardData, query: string) {
   return (
     !query ||
-    `${person.name} ${person.role} ${person.company}`.toLowerCase().includes(query)
+    `${person.name} ${person.role} ${person.bio} ${person.location ?? ''}`
+      .toLowerCase()
+      .includes(query)
   );
 }
 
@@ -656,9 +594,11 @@ function PersonCard({
   expanded: boolean;
   meta: string;
   onPress: () => void;
-  person: MockConnection;
+  person: ConnectionCardData;
   subtitle: string;
 }) {
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
   return (
     <View style={styles.personCard}>
       <Pressable
@@ -667,11 +607,12 @@ function PersonCard({
         onPress={onPress}
       >
         <View style={styles.personRow}>
-          <View style={[styles.avatar, { backgroundColor: person.color }]}>
-            {person.avatarUrl ? (
+          <View style={styles.avatar}>
+            {person.avatarUrl && !avatarFailed ? (
               <Image
                 source={{ uri: person.avatarUrl }}
                 style={{ height: '100%', width: '100%' }}
+                onError={() => setAvatarFailed(true)}
               />
             ) : (
               <Text style={styles.avatarText}>{person.initials}</Text>
@@ -695,10 +636,10 @@ function PersonCard({
       </Pressable>
       {expanded && (
         <View style={styles.details}>
-          <Text style={styles.bio}>{person.bio}</Text>
-          <Text style={styles.mutualText}>
-            {person.mutualConnections} mutual connections
-          </Text>
+          {person.bio ? <Text style={styles.bio}>{person.bio}</Text> : null}
+          {person.location ? (
+            <Text style={styles.personMeta}>{person.location}</Text>
+          ) : null}
         </View>
       )}
       {children && <View style={styles.cardActions}>{children}</View>}

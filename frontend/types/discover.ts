@@ -4,11 +4,14 @@ export type DiscoverPerson = {
   initials: string;
   designation: string;
   level?: number;
+  levelName?: string;
   description: string;
   skills: string[];
   skillDetails?: DiscoverPersonSkill[];
   username?: string;
   avatarUrl?: string;
+  location?: string | null;
+  connectionStatus?: 'none' | 'sent' | 'received' | 'accepted';
 };
 
 export type DiscoverPersonSkill = {
@@ -38,11 +41,9 @@ export type ConnectionRequest = {
   status?: string;
 };
 
-export type DiscoveryFeed = {
+export type DiscoveryPage = {
   people: DiscoverPerson[];
-  sentUserIds: string[];
-  receivedUserIds: string[];
-  acceptedUserIds: string[];
+  nextCursor: string | null;
 };
 
 export type AvailableLevel = {
@@ -73,8 +74,5 @@ export type DiscoverProject = {
   description: string;
   category: string;
   technologies: string[];
-  ownerId: string;
-  ownerName: string;
-  ownerInitials: string;
   contributorCount: number;
 };

@@ -1,18 +1,9 @@
 import { requestApi } from '@/services/api';
-import { getAllConnections } from '@/services/connections';
-import {
-  getUserLevel,
-  getUserSkills,
-  getUsers as getAllUsers,
-} from '@/services/users';
 import type {
   AvailableLevel,
   ConnectionRequest,
-  DiscoverPerson,
-  DiscoveryFeed,
+  DiscoveryPage,
 } from '@/types/discover';
-
-export { getAllUsers, getUserLevel, getUserSkills };
 
 type ConnectionRequestList = {
   success: boolean;
@@ -65,98 +56,26 @@ export function sendConnectionRequest(
   );
 }
 
-function getInitials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0].toUpperCase())
-    .join('');
-}
-
-function getDisplayType(userType: string | null | undefined) {
-  if (!userType) return 'Skill Evolution Network member';
-  return userType
-    .toLowerCase()
-    .split('_')
-    .map((part) => part[0].toUpperCase() + part.slice(1))
-    .join(' ');
-}
-
-function getYearsExperience(value: number | string | null | undefined) {
-  if (value === null || value === undefined) return undefined;
-  const years = Number(value);
-  return Number.isFinite(years) && years >= 0 ? years : undefined;
-}
-
-function shuffle<T>(items: T[]) {
-  const result = [...items];
-  for (let index = result.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
-    [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
-  }
-  return result;
-}
-
-export async function getDiscoveryFeed(
-  currentUserId: string,
-): Promise<DiscoveryFeed> {
-  const [users, sentRequests, receivedRequests, acceptedConnections] = await Promise.all([
-    getAllUsers(),
-    getSentConnectionRequests(),
-    getReceivedConnectionRequests(),
-    getAllConnections(),
-  ]);
-  const otherUsers = shuffle(users.filter((user) => user.id !== currentUserId));
-  const people = await Promise.all(
-    otherUsers.map(async (user): Promise<DiscoverPerson> => {
-      const userSkills = await getUserSkills(user.id);
-      const userLevel = await getUserLevel(user.id);
-      const skillDetails = userSkills.flatMap((userSkill) =>
-        userSkill.skill
-          ? [
-              {
-                id: userSkill.skill.id,
-                name: userSkill.skill.name,
-                yearsExperience: getYearsExperience(
-                  userSkill.yearsExperience,
-                ),
-              },
-            ]
-          : [],
-      );
-      const name = user.name.trim() || 'Member';
-
-      return {
-        id: user.id,
-        name,
-        initials: getInitials(name) || 'M',
-        designation: getDisplayType(user.userType),
-        description: user.bio?.trim() || 'Bio not provided.',
-        skills: skillDetails.map((skill) => skill.name),
-        skillDetails,
-        avatarUrl: user.avatarUrl || undefined,
-        level: userLevel.levelNumber,
-      };
-    }),
+export async function getDiscoveryPeople(
+  query: string,
+  cursor?: string,
+  location?: string,
+): Promise<DiscoveryPage> {
+  const params = new URLSearchParams({ limit: '20' });
+  if (query) params.set('q', query);
+  if (cursor) params.set('cursor', cursor);
+  if (location?.trim()) params.set('location', location.trim());
+  return requestApi<DiscoveryPage>(
+    `/api/discovery/people?${params.toString()}`,
   );
-
-  return {
-    people,
-    sentUserIds: sentRequests.map((request) => request.recipientId),
-    receivedUserIds: receivedRequests.map((request) => request.requesterId),
-    acceptedUserIds: acceptedConnections.map((connection) =>
-      connection.requesterId === currentUserId
-        ? connection.recipientId
-        : connection.requesterId,
-    ),
-  };
 }
 
-export async function searchDiscoverPeople(_query: string): Promise<unknown> {
-  // TODO: Implement with the shared API client once the endpoint, method, and response contract are known.
-  throw new Error('Discover people search API integration is not implemented.');
+export function searchDiscoverPeople(
+  query: string,
+  cursor?: string,
+  location?: string,
+) {
+  return getDiscoveryPeople(query, cursor, location);
 }
 
 export async function cancelOutgoingConnectionRequest(_userId: string): Promise<unknown> {

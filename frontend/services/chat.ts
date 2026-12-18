@@ -42,6 +42,10 @@ export type ChatConversation = {
     name: string | null;
     avatarUrl: string | null;
     role: string | null;
+    field: string | null;
+    bio: string | null;
+    location: string | null;
+    availability: string | null;
     level: { number: number; name: string } | null;
   };
   createdAt: string;

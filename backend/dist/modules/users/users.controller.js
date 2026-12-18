@@ -53,8 +53,8 @@ let UsersController = class UsersController {
     create(createUserDto, image) {
         return this.usersService.create(createUserDto, image);
     }
-    findAll() {
-        return this.usersService.findAll();
+    findAll(request) {
+        return this.usersService.findAll(request.authUser.id);
     }
     findPublicProfile(id, request) {
         return this.usersService.findPublicProfile(id, request.authUser.id);
@@ -166,8 +166,10 @@ __decorate([
 ], UsersController.prototype, "create", null);
 __decorate([
     Get(),
+    UseGuards(BetterAuthGuard),
+    __param(0, Req()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", []),
+    __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", void 0)
 ], UsersController.prototype, "findAll", null);
 __decorate([

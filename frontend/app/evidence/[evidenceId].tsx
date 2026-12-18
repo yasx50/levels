@@ -16,6 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AuthColors } from '@/constants/theme';
+import { useAppBack } from '@/hooks/useAppBack';
 import { useAuth } from '@/context/AuthContext';
 import {
   useAcknowledgeEvidence,
@@ -72,6 +73,7 @@ function fileTypeFromUrl(value: string) {
 }
 
 export default function EvidenceDetail() {
+  const goBack = useAppBack('/(tabs)/home');
   const { user } = useAuth();
   const evidenceId = getSingleParam(
     useLocalSearchParams<{ evidenceId?: string | string[] }>().evidenceId,
@@ -140,7 +142,7 @@ export default function EvidenceDetail() {
             accessibilityRole="button"
             hitSlop={8}
             style={styles.backButton}
-            onPress={() => router.back()}
+            onPress={goBack}
           >
             <Ionicons color={AuthColors.text} name="arrow-back" size={20} />
           </Pressable>

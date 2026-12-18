@@ -59,6 +59,9 @@ export default function Chat() {
   const [presence, setPresence] = useState<Record<string, "online" | "offline">>(
     {},
   );
+  const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>(
+    {},
+  );
 
   const conversations = useQuery({
     queryKey: ["chat", "conversations", user?.id],
@@ -273,8 +276,17 @@ export default function Chat() {
             >
               <View style={styles.avatarWrap}>
                 <View style={styles.avatar}>
-                  {participant.avatarUrl ? (
-                    <Image source={{ uri: participant.avatarUrl }} style={styles.avatarImage} />
+                  {participant.avatarUrl && !failedAvatars[participant.id] ? (
+                    <Image
+                      source={{ uri: participant.avatarUrl }}
+                      style={styles.avatarImage}
+                      onError={() =>
+                        setFailedAvatars((current) => ({
+                          ...current,
+                          [participant.id]: true,
+                        }))
+                      }
+                    />
                   ) : (
                     <Text style={styles.avatarText}>{participant.name?.charAt(0).toUpperCase() ?? "?"}</Text>
                   )}
@@ -286,6 +298,11 @@ export default function Chat() {
                   <Text style={styles.participantName} numberOfLines={1}>{participant.name ?? "SEN member"}</Text>
                   <Text style={styles.timestamp}>{getRelativeTime(item.latestMessageTimestamp)}</Text>
                 </View>
+                {participant.role || participant.field ? (
+                  <Text numberOfLines={1} style={styles.participantRole}>
+                    {participant.role || participant.field}
+                  </Text>
+                ) : null}
                 <Text style={[styles.preview, item.unreadCount > 0 && styles.previewUnread]} numberOfLines={1}>{getPreview(item)}</Text>
               </View>
               {item.unreadCount > 0 ? (
@@ -345,6 +362,7 @@ const styles = StyleSheet.create({
   conversationCopy: { flex: 1, paddingRight: 8 },
   nameRow: { flexDirection: "row", alignItems: "center" },
   participantName: { color: AuthColors.text, fontSize: 15, fontWeight: "700", flex: 1 },
+  participantRole: { color: AuthColors.muted, fontSize: 10, marginTop: 2 },
   timestamp: { color: AuthColors.muted, fontSize: 10, marginLeft: 8 },
   preview: { color: AuthColors.secondary, fontSize: 12, marginTop: 5 },
   previewUnread: { color: AuthColors.text, fontWeight: "600" },

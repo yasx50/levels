@@ -17,6 +17,7 @@ import {
   SkillOverviewSection,
   SkillPeopleSection,
 } from '@/components/skills/SkillDetailSections';
+import { useAppBack } from '@/hooks/useAppBack';
 import { AuthColors } from '@/constants/theme';
 import {
   useUserSkillDetail,
@@ -28,6 +29,7 @@ const TABS = ['Overview', 'Evidence', 'People'] as const;
 type DetailTab = (typeof TABS)[number];
 
 export default function SkillDetail() {
+  const goBack = useAppBack('/(tabs)/skills');
   const { user } = useAuth();
   const { skillId: param, userId: userParam } = useLocalSearchParams<{
     skillId: string | string[];
@@ -108,7 +110,7 @@ export default function SkillDetail() {
             accessibilityRole="button"
             hitSlop={8}
             style={styles.backButton}
-            onPress={() => router.back()}
+            onPress={goBack}
           >
             <Ionicons color={AuthColors.text} name="arrow-back" size={20} />
           </Pressable>

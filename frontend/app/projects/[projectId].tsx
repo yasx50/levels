@@ -1,12 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AuthColors } from '@/constants/theme';
+import { useAppBack } from '@/hooks/useAppBack';
 import { mockDiscoverProjects } from '@/services/discover.mock';
 
 export default function ProjectDetail() {
+  const goBack = useAppBack('/(tabs)/discover');
   const { projectId: param } = useLocalSearchParams<{ projectId: string | string[] }>();
   const projectId = Array.isArray(param) ? param[0] : param ?? '';
   const project = mockDiscoverProjects.find((item) => item.id === projectId);
@@ -20,7 +22,7 @@ export default function ProjectDetail() {
             accessibilityRole="button"
             hitSlop={8}
             style={styles.backButton}
-            onPress={() => router.back()}
+            onPress={goBack}
           >
             <Ionicons color={AuthColors.text} name="arrow-back" size={20} />
           </Pressable>
@@ -43,25 +45,6 @@ export default function ProjectDetail() {
                 </View>
               ))}
             </View>
-            <Pressable
-              accessibilityRole="button"
-              style={styles.ownerRow}
-              onPress={() =>
-                router.push({
-                  pathname: '/users/[userId]',
-                  params: { userId: project.ownerId },
-                })
-              }
-            >
-              <View style={styles.ownerAvatar}>
-                <Text style={styles.ownerInitials}>{project.ownerInitials}</Text>
-              </View>
-              <View style={styles.ownerText}>
-                <Text style={styles.ownerLabel}>Project owner</Text>
-                <Text style={styles.ownerName}>{project.ownerName}</Text>
-              </View>
-              <Ionicons color={AuthColors.muted} name="chevron-forward" size={17} />
-            </Pressable>
             <View style={styles.contributorRow}>
               <Ionicons color={AuthColors.secondary} name="people-outline" size={15} />
               <Text style={styles.contributorText}>
@@ -166,41 +149,6 @@ const styles = StyleSheet.create({
   tagText: {
     color: AuthColors.secondary,
     fontSize: 10,
-  },
-  ownerRow: {
-    alignItems: 'center',
-    borderTopColor: AuthColors.border,
-    borderTopWidth: 1,
-    flexDirection: 'row',
-    marginTop: 18,
-    paddingTop: 14,
-  },
-  ownerAvatar: {
-    alignItems: 'center',
-    backgroundColor: '#F1E8DF',
-    borderRadius: 18,
-    height: 36,
-    justifyContent: 'center',
-    width: 36,
-  },
-  ownerInitials: {
-    color: AuthColors.primary,
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  ownerText: {
-    flex: 1,
-    marginLeft: 10,
-  },
-  ownerLabel: {
-    color: AuthColors.secondary,
-    fontSize: 9,
-  },
-  ownerName: {
-    color: AuthColors.text,
-    fontSize: 12,
-    fontWeight: '700',
-    marginTop: 2,
   },
   contributorRow: {
     alignItems: 'center',

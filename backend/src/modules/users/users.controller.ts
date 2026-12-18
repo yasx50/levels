@@ -142,8 +142,9 @@ export class UsersController {
   }
 
   @Get()
-  findAll() {
-    return this.usersService.findAll();
+  @UseGuards(BetterAuthGuard)
+  findAll(@Req() request: AuthenticatedRequest) {
+    return this.usersService.findAll(request.authUser.id);
   }
 
   @Get(':id')

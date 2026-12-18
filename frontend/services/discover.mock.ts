@@ -1,47 +1,4 @@
-import type {
-  DiscoverPerson,
-  DiscoverProject,
-  DiscoverSkill,
-} from '@/types/discover';
-
-export const mockDiscoverPeople: DiscoverPerson[] = [
-  {
-    id: 'maya-chen',
-    name: 'Maya Chen',
-    initials: 'MC',
-    designation: 'Product Designer',
-    level: 12,
-    description: 'Builds thoughtful systems with clear evidence.',
-    skills: ['UI/UX Design', 'Product Strategy', 'Design Systems'],
-  },
-  {
-    id: 'noah-williams',
-    name: 'Noah Williams',
-    initials: 'NW',
-    designation: 'Data Analyst',
-    level: 8,
-    description: 'Works at the intersection of research and metrics.',
-    skills: ['Data Analytics', 'SQL', 'Python'],
-  },
-  {
-    id: 'priya-shah',
-    name: 'Priya Shah',
-    initials: 'PS',
-    designation: 'Staff Researcher',
-    level: 11,
-    description: 'Turns complex questions into practical insights.',
-    skills: ['Machine Learning', 'Research', 'Statistics'],
-  },
-  {
-    id: 'leo-martinez',
-    name: 'Leo Martinez',
-    initials: 'LM',
-    designation: 'Frontend Engineer',
-    level: 10,
-    description: 'Creates fast, accessible product experiences.',
-    skills: ['React Development', 'TypeScript', 'Accessibility'],
-  },
-];
+import type { DiscoverProject, DiscoverSkill } from '@/types/discover';
 
 export const mockDiscoverSkills: DiscoverSkill[] = [
   {
@@ -93,9 +50,6 @@ export const mockDiscoverProjects: DiscoverProject[] = [
     description: 'A collaborative map that connects professional evidence to meaningful outcomes.',
     category: 'Research',
     technologies: ['React', 'TypeScript', 'PostgreSQL'],
-    ownerId: 'maya-chen',
-    ownerName: 'Maya Chen',
-    ownerInitials: 'MC',
     contributorCount: 8,
   },
   {
@@ -104,9 +58,6 @@ export const mockDiscoverProjects: DiscoverProject[] = [
     description: 'An adaptive platform for recognizing verified, evolving professional skills.',
     category: 'Product',
     technologies: ['React Native', 'Machine Learning', 'Expo'],
-    ownerId: 'priya-shah',
-    ownerName: 'Priya Shah',
-    ownerInitials: 'PS',
     contributorCount: 6,
   },
   {
@@ -115,9 +66,6 @@ export const mockDiscoverProjects: DiscoverProject[] = [
     description: 'A practical analytics workspace for turning team metrics into decisions.',
     category: 'Analytics',
     technologies: ['Python', 'SQL', 'Data Visualization'],
-    ownerId: 'noah-williams',
-    ownerName: 'Noah Williams',
-    ownerInitials: 'NW',
     contributorCount: 5,
   },
 ];

@@ -18,10 +18,12 @@ import { AuthColors } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { usePublicProfile } from '@/hooks/useProfile';
 import { useSendConnectionRequest } from '@/hooks/useDiscover';
+import { useAppBack } from '@/hooks/useAppBack';
 import { ApiError } from '@/services/api';
 import { createConversation } from '@/services/chat';
 
 export default function UserProfile() {
+  const goBack = useAppBack('/(tabs)/discover');
   const { user } = useAuth();
   const { userId: param } = useLocalSearchParams<{ userId: string | string[] }>();
   const userId = Array.isArray(param) ? param[0] : param ?? '';
@@ -60,7 +62,7 @@ export default function UserProfile() {
         }
       >
         <View style={styles.topBar}>
-          <Pressable accessibilityLabel="Go back" accessibilityRole="button" style={styles.backButton} onPress={() => router.back()}>
+          <Pressable accessibilityLabel="Go back" accessibilityRole="button" style={styles.backButton} onPress={goBack}>
             <Ionicons color={AuthColors.text} name="arrow-back" size={20} />
           </Pressable>
           <Text style={styles.topBarTitle}>Public profile</Text>
@@ -85,11 +87,11 @@ export default function UserProfile() {
                 <Ionicons color={theme.accent} name={theme.motif === 'mars' ? 'planet-outline' : theme.motif === 'space' ? 'rocket-outline' : 'leaf-outline'} size={30} />
               </View>
               <View style={[styles.avatarFrame, { borderColor: theme.frame }]}>
-                {profile.avatarUrl ? (
-                  <Image source={{ uri: profile.avatarUrl }} style={styles.avatar} />
-                ) : (
-                  <Text style={[styles.initials, { color: theme.accent }]}>{getInitials(profile.name)}</Text>
-                )}
+                <ProfileAvatar
+                  avatarUrl={profile.avatarUrl}
+                  name={profile.name}
+                  accent={theme.accent}
+                />
               </View>
               <Text style={styles.name}>{profile.name}</Text>
               {profile.designation ? <Text style={[styles.designation, { color: theme.accent }]}>{profile.designation}</Text> : null}
@@ -207,13 +209,35 @@ function getInitials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join('').toUpperCase() || 'S';
 }
 
+function ProfileAvatar({
+  avatarUrl,
+  name,
+  accent,
+}: {
+  avatarUrl: string | null;
+  name: string;
+  accent: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  return avatarUrl && !failed ? (
+    <Image
+      source={{ uri: avatarUrl }}
+      style={styles.avatar}
+      onError={() => setFailed(true)}
+    />
+  ) : (
+    <Text style={[styles.initials, { color: accent }]}>{getInitials(name)}</Text>
+  );
+}
+
 function StateScreen({ title, description, onBack }: { title: string; description: string; onBack?: boolean }) {
+  const goBack = useAppBack('/(tabs)/discover');
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.statePanel}>
         <Text style={styles.stateTitle}>{title}</Text>
         <Text style={styles.stateText}>{description}</Text>
-        {onBack ? <Pressable style={styles.retryButton} onPress={() => router.back()}><Text style={styles.retryText}>Go back</Text></Pressable> : null}
+        {onBack ? <Pressable style={styles.retryButton} onPress={goBack}><Text style={styles.retryText}>Go back</Text></Pressable> : null}
       </View>
     </SafeAreaView>
   );

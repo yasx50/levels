@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -17,32 +17,19 @@ import { DiscoveryPeopleList } from '@/components/discover/DiscoveryPeopleList';
 import { AuthColors } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useDiscoveryFeed } from '@/hooks/useDiscover';
+import { useAppBack } from '@/hooks/useAppBack';
 
 export default function DiscoverPeople() {
   const { user } = useAuth();
   const params = useLocalSearchParams<{ query?: string }>();
-  const discovery = useDiscoveryFeed(user?.id ?? '');
   const [search, setSearch] = useState(
     typeof params.query === 'string' ? params.query : '',
   );
-
-  const people = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    const availablePeople = discovery.data?.people ?? [];
-    if (!query) return availablePeople;
-    return availablePeople.filter((person) =>
-      [
-        person.name,
-        person.username ?? '',
-        person.designation,
-        person.description,
-        ...person.skills,
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(query),
-    );
-  }, [discovery.data?.people, search]);
+  const [location, setLocation] = useState('');
+  const discovery = useDiscoveryFeed(user?.id ?? '', search, location);
+  const goBack = useAppBack('/(tabs)/discover');
+  const people = discovery.data?.pages.flatMap((page) => page.people) ?? [];
+  const hasSearch = search.trim().length > 0 || location.trim().length > 0;
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
@@ -65,7 +52,7 @@ export default function DiscoverPeople() {
             accessibilityRole="button"
             hitSlop={8}
             style={styles.backButton}
-            onPress={() => router.back()}
+            onPress={goBack}
           >
             <Ionicons color={AuthColors.text} name="arrow-back" size={20} />
           </Pressable>
@@ -89,6 +76,28 @@ export default function DiscoverPeople() {
               accessibilityRole="button"
               hitSlop={8}
               onPress={() => setSearch('')}
+            >
+              <Ionicons color={AuthColors.secondary} name="close-circle" size={18} />
+            </Pressable>
+          ) : null}
+        </View>
+        <View style={[styles.searchBox, styles.locationFilter]}>
+          <Ionicons color={AuthColors.muted} name="location-outline" size={18} />
+          <TextInput
+            accessibilityLabel="Filter by location"
+            autoCapitalize="words"
+            placeholder="Filter by public location"
+            placeholderTextColor={AuthColors.muted}
+            style={styles.searchInput}
+            value={location}
+            onChangeText={setLocation}
+          />
+          {location ? (
+            <Pressable
+              accessibilityLabel="Clear location filter"
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => setLocation('')}
             >
               <Ionicons color={AuthColors.secondary} name="close-circle" size={18} />
             </Pressable>
@@ -123,25 +132,34 @@ export default function DiscoverPeople() {
             <Text style={styles.resultTitle}>
               {people.length} {people.length === 1 ? 'person' : 'people'}
             </Text>
-            <DiscoveryPeopleList
-              people={people}
-              receivedUserIds={discovery.data?.receivedUserIds ?? []}
-              sentUserIds={discovery.data?.sentUserIds ?? []}
-              acceptedUserIds={discovery.data?.acceptedUserIds ?? []}
-            />
+            <DiscoveryPeopleList people={people} />
             {people.length === 0 ? (
               <View style={styles.emptyPanel}>
                 <Text style={styles.emptyTitle}>
-                  {discovery.data?.people.length === 0
+                  {!hasSearch
                     ? 'No people to discover yet'
                     : 'No people found'}
                 </Text>
                 <Text style={styles.emptyDescription}>
-                  {discovery.data?.people.length === 0
+                  {!hasSearch
                     ? 'There are no other profiles available right now.'
-                    : 'Try a name, role, or skill in the search.'}
+                    : 'Try a name, role, field, bio, skill, or another location.'}
                 </Text>
               </View>
+            ) : null}
+            {discovery.hasNextPage ? (
+              <Pressable
+                accessibilityRole="button"
+                disabled={discovery.isFetchingNextPage}
+                style={styles.loadMoreButton}
+                onPress={() => void discovery.fetchNextPage()}
+              >
+                {discovery.isFetchingNextPage ? (
+                  <ActivityIndicator color={AuthColors.primary} />
+                ) : (
+                  <Text style={styles.loadMoreText}>Load more people</Text>
+                )}
+              </Pressable>
             ) : null}
           </>
         )}
@@ -198,6 +216,9 @@ const styles = StyleSheet.create({
     fontSize: 12,
     paddingHorizontal: 9,
   },
+  locationFilter: {
+    marginTop: 8,
+  },
   resultTitle: {
     color: AuthColors.secondary,
     fontSize: 11,
@@ -253,6 +274,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   retryText: {
+    color: AuthColors.primary,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  loadMoreButton: {
+    alignItems: 'center',
+    borderColor: AuthColors.border,
+    borderRadius: 10,
+    borderWidth: 1,
+    justifyContent: 'center',
+    marginTop: 8,
+    minHeight: 44,
+  },
+  loadMoreText: {
     color: AuthColors.primary,
     fontSize: 11,
     fontWeight: '700',

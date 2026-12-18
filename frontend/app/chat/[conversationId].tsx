@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -22,6 +22,7 @@ import type { Socket } from "socket.io-client";
 
 import { AuthColors } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
+import { useAppBack } from "@/hooks/useAppBack";
 import {
   connectToConversation,
   createClientMessageId,
@@ -85,6 +86,7 @@ function MessageImage({
 }
 
 export default function ConversationScreen() {
+  const goBack = useAppBack("/(tabs)/chat");
   const { conversationId: conversationParam } = useLocalSearchParams<{
     conversationId: string | string[];
   }>();
@@ -105,6 +107,7 @@ export default function ConversationScreen() {
   const [presenceStatus, setPresenceStatus] = useState<
     "online" | "offline" | null
   >(null);
+  const [participantAvatarFailed, setParticipantAvatarFailed] = useState(false);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const [olderLoadError, setOlderLoadError] = useState<string | null>(null);
   const socketRef = useRef<Socket | null>(null);
@@ -492,6 +495,7 @@ export default function ConversationScreen() {
 
   const title =
     conversation.data?.otherParticipant.name?.trim() || "Conversation";
+  const participant = conversation.data?.otherParticipant;
   const messageRows = useMemo(
     () => messages.data?.messages ?? [],
     [messages.data?.messages],
@@ -520,11 +524,24 @@ export default function ConversationScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Back to conversations"
-            onPress={() => router.back()}
+            onPress={goBack}
             style={styles.backButton}
           >
             <Ionicons name="arrow-back" size={23} color={AuthColors.text} />
           </Pressable>
+          <View style={styles.headerAvatar}>
+            {participant?.avatarUrl && !participantAvatarFailed ? (
+              <Image
+                source={{ uri: participant.avatarUrl }}
+                style={styles.headerAvatarImage}
+                onError={() => setParticipantAvatarFailed(true)}
+              />
+            ) : (
+              <Text style={styles.headerAvatarInitial}>
+                {title.charAt(0).toUpperCase()}
+              </Text>
+            )}
+          </View>
           <View style={styles.headerCopy}>
             <Text style={styles.headerTitle} numberOfLines={1}>
               {title}
@@ -534,7 +551,7 @@ export default function ConversationScreen() {
                 ? "Online"
                 : presenceStatus === "offline"
                   ? "Offline"
-                  : "SEN chat"}
+                  : participant?.role || participant?.field || "SEN chat"}
             </Text>
           </View>
         </View>
@@ -808,6 +825,17 @@ const styles = StyleSheet.create({
     borderBottomColor: AuthColors.border,
   },
   backButton: { width: 38, height: 42, justifyContent: "center" },
+  headerAvatar: {
+    alignItems: "center",
+    backgroundColor: AuthColors.iconBackground,
+    borderRadius: 18,
+    height: 36,
+    justifyContent: "center",
+    overflow: "hidden",
+    width: 36,
+  },
+  headerAvatarImage: { height: "100%", width: "100%" },
+  headerAvatarInitial: { color: AuthColors.primary, fontWeight: "800" },
   headerCopy: { marginLeft: 8, flex: 1 },
   headerTitle: { color: AuthColors.text, fontSize: 17, fontWeight: "700" },
   headerSubtitle: { color: AuthColors.secondary, fontSize: 12, marginTop: 2 },

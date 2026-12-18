@@ -75,6 +75,11 @@ export function PersonCard({
       </Pressable>
 
       <Text numberOfLines={2} style={styles.description}>{person.description}</Text>
+      {person.location ? (
+        <Text numberOfLines={1} style={styles.location}>
+          {person.location}
+        </Text>
+      ) : null}
 
       {person.skillDetails?.length ? (
         <View style={styles.skills}>
@@ -215,6 +220,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 17,
     marginTop: 12,
+  },
+  location: {
+    color: AuthColors.muted,
+    fontSize: 10,
+    marginTop: 6,
   },
   skills: {
     flexDirection: 'row',

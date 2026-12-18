@@ -1,6 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Redirect, Stack, useSegments } from 'expo-router';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { Redirect, router, Stack, useSegments } from 'expo-router';
+import { useEffect, useRef } from 'react';
+import {
+  ActivityIndicator,
+  BackHandler,
+  Platform,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/context/AuthContext';
@@ -18,6 +25,30 @@ const queryClient = new QueryClient({
 function RouteGate() {
   const { status } = useAuth();
   const segments = useSegments();
+  const isHandlingRootBack = useRef(false);
+  const fallbackRoute =
+    status === 'authenticated' ? '/(tabs)/home' : '/(auth)/login';
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || status === 'loading') return;
+
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => {
+        if (router.canGoBack()) return false;
+        if (isHandlingRootBack.current) return true;
+
+        isHandlingRootBack.current = true;
+        router.replace(fallbackRoute);
+        setTimeout(() => {
+          isHandlingRootBack.current = false;
+        }, 350);
+        return true;
+      },
+    );
+
+    return () => subscription.remove();
+  }, [fallbackRoute, status]);
 
   if (status === 'loading') {
     return (

@@ -180,7 +180,9 @@ export declare class UsersService {
         role: string | null;
     }>;
     private serializeCompleteProfile;
-    findAll(): Prisma.PrismaPromise<{
+    findAll(viewerId: string): Promise<{
+        avatarUrl: string | null;
+        location: string | null;
         level: {
             name: string;
             description: string | null;
@@ -191,10 +193,8 @@ export declare class UsersService {
         bio: string | null;
         field: string | null;
         role: string | null;
-        location: string | null;
         locationVisible: boolean;
         userType: import("@prisma/client").$Enums.UserType;
-        avatarUrl: string | null;
         profileVisibility: import("@prisma/client").$Enums.Visibility;
         levelNumber: number;
     }[]>;
