@@ -20,6 +20,7 @@ import { UpdateAvailabilityDto } from './dto/update-availability.dto.js';
 import { UpdateProfessionalInfoDto } from './dto/update-professional-info.dto.js';
 import * as bcrypt from 'bcrypt';
 import { Prisma, Visibility } from '@prisma/client';
+import { LevelsService } from '../levels/levels.service.js';
 
 const completeProfileInclude = {
   level: true,
@@ -39,7 +40,10 @@ type CompleteProfile = Prisma.UserGetPayload<{
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly levelsService: LevelsService,
+  ) {}
 
   async create(dto: CreateUserDto, image?: AvatarFile) {
     const passwordHash = await bcrypt.hash(dto.password, 12);
@@ -212,6 +216,7 @@ export class UsersService {
       include: completeProfileInclude,
     });
 
+    await this.levelsService.recalculateUserLevel(userId);
     return this.serializeCompleteProfile(user);
   }
 

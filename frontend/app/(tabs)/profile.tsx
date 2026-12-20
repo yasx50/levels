@@ -43,8 +43,8 @@ export default function Profile() {
   const profileWithLevel = profile
     ? {
         ...profile,
-        experienceLevel: level?.level
-          ? `${level.level.name} · Level ${level.levelNumber}`
+        experienceLevel: level?.currentLevel
+          ? `${level.currentLevelName ?? 'SEN'} · Level ${level.currentLevel}`
           : '',
       }
     : null;
@@ -123,6 +123,44 @@ export default function Profile() {
               <Text style={styles.auxiliaryError}>
                 Your level information is temporarily unavailable.
               </Text>
+            ) : null}
+            {level ? (
+              <Pressable
+                accessibilityRole="button"
+                style={styles.levelCard}
+                onPress={() => router.push('/levels')}
+              >
+                <View style={styles.levelTopRow}>
+                  <View style={styles.levelBadge}>
+                    <Text style={styles.levelBadgeLabel}>LEVEL</Text>
+                    <Text style={styles.levelBadgeNumber}>{level.currentLevel ?? level.levelNumber}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.levelName}>{level.currentLevelName ?? level.level?.name}</Text>
+                    <Text style={styles.levelScore}>SEN score {Number(level.score).toFixed(1)}</Text>
+                  </View>
+                  <Ionicons color={AuthColors.primary} name="chevron-forward" size={18} />
+                </View>
+                <View style={styles.progressTrack}>
+                  <View style={[styles.progressFill, { width: `${Math.round(level.progress ?? 0)}%` }]} />
+                </View>
+                <Text style={styles.progressText}>
+                  {level.progress == null ? 'Progress unavailable' : `${Math.round(level.progress)}% toward Level ${level.nextLevel ?? 'max'}`}
+                </Text>
+                {level.primaryMissingRequirement ? (
+                  <Text style={styles.missingText}>{level.primaryMissingRequirement}</Text>
+                ) : null}
+                {level.breakdown?.pillars ? (
+                  <View style={styles.pillarRow}>
+                    {Object.entries(level.breakdown.pillars).map(([name, value]) => (
+                      <View key={name} style={styles.pillar}>
+                        <Text style={styles.pillarName}>{name}</Text>
+                        <Text style={styles.pillarValue}>{Number(value).toFixed(0)}</Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+              </Pressable>
             ) : null}
             <ProfileActions
               onAddEvidence={() => router.push({
@@ -354,4 +392,43 @@ const styles = StyleSheet.create({
     marginTop: 12,
     padding: 16,
   },
+  levelCard: {
+    backgroundColor: AuthColors.card,
+    borderColor: AuthColors.border,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginTop: 12,
+    padding: 15,
+  },
+  levelTopRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+  },
+  levelBadge: {
+    alignItems: 'center',
+    backgroundColor: '#F8EEE8',
+    borderRadius: 12,
+    height: 58,
+    justifyContent: 'center',
+    marginRight: 12,
+    width: 58,
+  },
+  levelBadgeLabel: { color: AuthColors.primary, fontSize: 8, fontWeight: '800' },
+  levelBadgeNumber: { color: AuthColors.primary, fontSize: 22, fontWeight: '800' },
+  levelName: { color: AuthColors.text, fontSize: 15, fontWeight: '800' },
+  levelScore: { color: AuthColors.secondary, fontSize: 11, marginTop: 4 },
+  progressTrack: {
+    backgroundColor: '#F0EEE8',
+    borderRadius: 4,
+    height: 7,
+    marginTop: 14,
+    overflow: 'hidden',
+  },
+  progressFill: { backgroundColor: AuthColors.primary, borderRadius: 4, height: '100%' },
+  progressText: { color: AuthColors.text, fontSize: 11, fontWeight: '700', marginTop: 8 },
+  missingText: { color: AuthColors.secondary, fontSize: 10, lineHeight: 15, marginTop: 5 },
+  pillarRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
+  pillar: { alignItems: 'center', flex: 1 },
+  pillarName: { color: AuthColors.secondary, fontSize: 8, textTransform: 'capitalize' },
+  pillarValue: { color: AuthColors.text, fontSize: 11, fontWeight: '800', marginTop: 3 },
 });

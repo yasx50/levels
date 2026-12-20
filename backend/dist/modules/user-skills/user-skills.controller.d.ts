@@ -46,8 +46,8 @@ export declare class UserSkillsController {
             role: string | null;
             userType: import("@prisma/client").$Enums.UserType;
             avatarUrl: string | null;
-            profileVisibility: import("@prisma/client").$Enums.Visibility;
             levelNumber: number;
+            profileVisibility: import("@prisma/client").$Enums.Visibility;
         };
         userSkill: {
             skill: {

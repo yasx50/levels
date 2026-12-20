@@ -14,14 +14,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DiscoveryPeopleList } from '@/components/discover/DiscoveryPeopleList';
 import { DashboardHeader } from '@/components/home/DashboardHeader';
 import { WelcomeBlock } from '@/components/home/WelcomeBlock';
+import { LevelCard } from '@/components/home/LevelCard';
 import { AuthColors } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useDiscoveryFeed } from '@/hooks/useDiscover';
+import { useProfileLevel } from '@/hooks/useProfile';
 
 export default function Home() {
   const { user } = useAuth();
   const discovery = useDiscoveryFeed(user?.id ?? '');
   const people = discovery.data?.pages.flatMap((page) => page.people) ?? [];
+  const levelProgress = useProfileLevel(user?.id ?? '');
   const firstName = user?.name.trim().split(/\s+/)[0];
 
   return (
@@ -40,6 +43,32 @@ export default function Home() {
       >
         <DashboardHeader avatar={user?.image ?? undefined} />
         <WelcomeBlock firstName={firstName} />
+        {levelProgress.data ? (
+          <LevelCard
+            level={{
+              number: levelProgress.data.currentLevel ?? levelProgress.data.levelNumber,
+              name: levelProgress.data.currentLevelName ?? levelProgress.data.level?.name,
+              description: levelProgress.data.primaryMissingRequirement ?? levelProgress.data.level?.description ?? undefined,
+              progress: levelProgress.data.progress,
+              nextLevel: levelProgress.data.nextLevel
+                ? { number: levelProgress.data.nextLevel, name: levelProgress.data.nextLevelName ?? undefined }
+                : undefined,
+            }}
+            onViewEvolution={() => router.push('/levels')}
+          />
+        ) : levelProgress.isPending ? (
+          <View style={styles.statePanel}>
+            <ActivityIndicator color={AuthColors.primary} size="small" />
+            <Text style={styles.stateText}>Loading your SEN level...</Text>
+          </View>
+        ) : levelProgress.isError ? (
+          <View style={styles.statePanel}>
+            <Text style={styles.errorTitle}>Level progress unavailable</Text>
+            <Pressable style={styles.retryButton} onPress={() => void levelProgress.refetch()}>
+              <Text style={styles.retryText}>Try again</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         <View style={styles.sectionHeading}>
           <Text style={styles.sectionTitle}>People to discover</Text>

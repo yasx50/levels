@@ -38,8 +38,8 @@ export declare class ConnectionsController {
             id: string;
             createdAt: Date;
             status: import("@prisma/client").$Enums.ConnectionStatus;
-            recipientId: string;
             requesterId: string;
+            recipientId: string;
             respondedAt: Date | null;
         }[];
     }>;
@@ -67,8 +67,8 @@ export declare class ConnectionsController {
             id: string;
             createdAt: Date;
             status: import("@prisma/client").$Enums.ConnectionStatus;
-            recipientId: string;
             requesterId: string;
+            recipientId: string;
             respondedAt: Date | null;
         }[];
     }>;
@@ -113,8 +113,8 @@ export declare class ConnectionsController {
             id: string;
             createdAt: Date;
             status: import("@prisma/client").$Enums.ConnectionStatus;
-            recipientId: string;
             requesterId: string;
+            recipientId: string;
             respondedAt: Date | null;
         }[];
     }>;
@@ -125,8 +125,8 @@ export declare class ConnectionsController {
             id: string;
             createdAt: Date;
             status: import("@prisma/client").$Enums.ConnectionStatus;
-            recipientId: string;
             requesterId: string;
+            recipientId: string;
             respondedAt: Date | null;
         };
     }>;
@@ -137,8 +137,8 @@ export declare class ConnectionsController {
             id: string;
             createdAt: Date;
             status: import("@prisma/client").$Enums.ConnectionStatus;
-            recipientId: string;
             requesterId: string;
+            recipientId: string;
             respondedAt: Date | null;
         };
     }>;

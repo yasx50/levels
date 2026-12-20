@@ -186,8 +186,8 @@ export declare class UsersController {
         role: string | null;
         locationVisible: boolean;
         userType: import("@prisma/client").$Enums.UserType;
-        profileVisibility: import("@prisma/client").$Enums.Visibility;
         levelNumber: number;
+        profileVisibility: import("@prisma/client").$Enums.Visibility;
     }[]>;
     findPublicProfile(id: string, request: AuthenticatedRequest): Promise<{
         id: string;

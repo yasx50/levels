@@ -14,6 +14,7 @@ import { Prisma, Visibility } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ConnectionsService } from '../connections/connections.service.js';
+import { LevelsService } from '../levels/levels.service.js';
 import { deleteChatImage, getChatImageAccessUrl, MAX_CHAT_IMAGES, uploadChatImage, validateChatImageFile, } from '../../utils/cloudinary/cloudinary.utility.js';
 const messageSelect = {
     id: true,
@@ -57,14 +58,16 @@ let MessagesService = MessagesService_1 = class MessagesService {
     prisma;
     connections;
     events;
+    levelsService;
     logger = new Logger(MessagesService_1.name);
     uploadAttempts = new Map();
     uploadRateLimitOperations = 0;
     cleanupTimer;
-    constructor(prisma, connections, events) {
+    constructor(prisma, connections, events, levelsService) {
         this.prisma = prisma;
         this.connections = connections;
         this.events = events;
+        this.levelsService = levelsService;
     }
     onModuleInit() {
         void this.cleanupExpiredChatImages();
@@ -198,6 +201,10 @@ let MessagesService = MessagesService_1 = class MessagesService {
         const serialized = this.serializeMessage(message);
         if (created) {
             this.events.emit('message.created', serialized);
+            await Promise.all([
+                this.levelsService.recalculateUserLevel(conversation.userAId),
+                this.levelsService.recalculateUserLevel(conversation.userBId),
+            ]);
         }
         return {
             success: true,
@@ -602,7 +609,8 @@ MessagesService = MessagesService_1 = __decorate([
     Injectable(),
     __metadata("design:paramtypes", [PrismaService,
         ConnectionsService,
-        EventEmitter2])
+        EventEmitter2,
+        LevelsService])
 ], MessagesService);
 export { MessagesService };
 //# sourceMappingURL=messages.service.js.map

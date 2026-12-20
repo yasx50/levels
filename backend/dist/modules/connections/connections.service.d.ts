@@ -1,7 +1,9 @@
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { LevelsService } from '../levels/levels.service.js';
 export declare class ConnectionsService {
     private readonly prisma;
-    constructor(prisma: PrismaService);
+    private readonly levelsService;
+    constructor(prisma: PrismaService, levelsService: LevelsService);
     assertCanCommunicate(firstUserId: string, secondUserId: string): Promise<void>;
     getReceivedRequests(userId: string): Promise<{
         success: boolean;
@@ -27,8 +29,8 @@ export declare class ConnectionsService {
             id: string;
             createdAt: Date;
             status: import("@prisma/client").$Enums.ConnectionStatus;
-            recipientId: string;
             requesterId: string;
+            recipientId: string;
             respondedAt: Date | null;
         }[];
     }>;
@@ -56,8 +58,8 @@ export declare class ConnectionsService {
             id: string;
             createdAt: Date;
             status: import("@prisma/client").$Enums.ConnectionStatus;
-            recipientId: string;
             requesterId: string;
+            recipientId: string;
             respondedAt: Date | null;
         }[];
     }>;
@@ -102,8 +104,8 @@ export declare class ConnectionsService {
             id: string;
             createdAt: Date;
             status: import("@prisma/client").$Enums.ConnectionStatus;
-            recipientId: string;
             requesterId: string;
+            recipientId: string;
             respondedAt: Date | null;
         }[];
     }>;
@@ -115,8 +117,8 @@ export declare class ConnectionsService {
             id: string;
             createdAt: Date;
             status: import("@prisma/client").$Enums.ConnectionStatus;
-            recipientId: string;
             requesterId: string;
+            recipientId: string;
             respondedAt: Date | null;
         };
     }>;
@@ -127,8 +129,8 @@ export declare class ConnectionsService {
             id: string;
             createdAt: Date;
             status: import("@prisma/client").$Enums.ConnectionStatus;
-            recipientId: string;
             requesterId: string;
+            recipientId: string;
             respondedAt: Date | null;
         };
     }>;

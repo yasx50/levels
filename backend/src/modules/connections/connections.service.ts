@@ -8,6 +8,7 @@ import {
 import { ConnectionStatus, NotificationType, Prisma } from '@prisma/client';
 import type { Connection } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { LevelsService } from '../levels/levels.service.js';
 
 type ResponseTarget = Pick<
   Connection,
@@ -45,7 +46,10 @@ const responseConnectionSelect = {
 
 @Injectable()
 export class ConnectionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly levelsService: LevelsService,
+  ) {}
 
   async assertCanCommunicate(
     firstUserId: string,
@@ -233,6 +237,11 @@ export class ConnectionsService {
 
       return acceptedRequest;
     });
+
+    await Promise.all([
+      this.levelsService.recalculateUserLevel(connection.requesterId),
+      this.levelsService.recalculateUserLevel(connection.recipientId),
+    ]);
 
     return {
       success: true,

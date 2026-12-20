@@ -12,6 +12,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { uploadAvatar } from '../../utils/cloudinary/cloudinary.utility.js';
 import { getEvidenceFileAccessUrl, } from '../../utils/cloudinary/cloudinary.utility.js';
 import * as bcrypt from 'bcrypt';
+import { LevelsService } from '../levels/levels.service.js';
 const completeProfileInclude = {
     level: true,
     skills: {
@@ -25,8 +26,10 @@ const completeProfileInclude = {
 };
 let UsersService = class UsersService {
     prisma;
-    constructor(prisma) {
+    levelsService;
+    constructor(prisma, levelsService) {
         this.prisma = prisma;
+        this.levelsService = levelsService;
     }
     async create(dto, image) {
         const passwordHash = await bcrypt.hash(dto.password, 12);
@@ -175,6 +178,7 @@ let UsersService = class UsersService {
             data,
             include: completeProfileInclude,
         });
+        await this.levelsService.recalculateUserLevel(userId);
         return this.serializeCompleteProfile(user);
     }
     async updateMyBio(userId, dto) {
@@ -598,7 +602,8 @@ let UsersService = class UsersService {
 };
 UsersService = __decorate([
     Injectable(),
-    __metadata("design:paramtypes", [PrismaService])
+    __metadata("design:paramtypes", [PrismaService,
+        LevelsService])
 ], UsersService);
 export { UsersService };
 //# sourceMappingURL=users.service.js.map

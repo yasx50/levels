@@ -131,6 +131,35 @@ export type UserLevelRecord = {
   userId: string;
   score: number | string;
   levelNumber: number;
+  currentLevel?: number;
+  currentLevelName?: string;
+  nextLevel?: number | null;
+  nextLevelName?: string | null;
+  targetScore?: number | null;
+  progress?: number;
+  scoreProgress?: number;
+  requirementsProgress?: number;
+  primaryMissingRequirement?: string | null;
+  requirements?: {
+    completed: string[];
+    missing: Array<{ key: string; label: string; estimatedRemaining: number | null }>;
+  };
+  breakdown?: {
+    projectDepthPts: number;
+    weightedAcks: number;
+    effectiveConnections: number;
+    evidencePts: number;
+    activityPts: number;
+    pillars: Record<string, number>;
+  };
+  levelHistory?: Array<{
+    id: string;
+    levelNumber: number;
+    previousLevelNumber: number | null;
+    scoreAtTime: number | string;
+    achievedAt: string;
+    reason: string | null;
+  }>;
   level: {
     levelNumber: number;
     name: string;
@@ -252,6 +281,10 @@ export function getUserLevel(userId: string): Promise<UserLevelRecord> {
   return requestApi<UserLevelRecord>(
     `/api/levels/user/${encodeURIComponent(userId)}`,
   );
+}
+
+export function getMyLevelProgress(): Promise<UserLevelRecord> {
+  return requestApi<UserLevelRecord>('/api/levels/me/level/progress');
 }
 
 export function getUserEvidence(userId: string): Promise<UserEvidenceRecord[]> {

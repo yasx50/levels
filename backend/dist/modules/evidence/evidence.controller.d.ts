@@ -14,8 +14,8 @@ export declare class EvidenceController {
                 field: string | null;
                 role: string | null;
                 avatarUrl: string | null;
-                profileVisibility: import("@prisma/client").$Enums.Visibility;
                 levelNumber: number;
+                profileVisibility: import("@prisma/client").$Enums.Visibility;
             };
             userSkill: ({
                 skill: {
@@ -40,9 +40,9 @@ export declare class EvidenceController {
             createdAt: Date;
             userId: string;
             type: import("@prisma/client").$Enums.EvidenceType;
+            description: string | null;
             userSkillId: string | null;
             title: string;
-            description: string | null;
             fileUrl: string | null;
             organization: string | null;
             startDate: Date | null;
@@ -56,16 +56,23 @@ export declare class EvidenceController {
         level: {
             userId: string;
             score: number;
-            previousLevel: number;
+            previousLevel: number | undefined;
             currentLevel: number;
             levelName: string;
             levelChanged: boolean;
             breakdown: {
-                evidence: number;
-                projectsAndWork: number;
-                recognition: number;
-                experience: number;
-                trustAndActivity: number;
+                projectDepthPts: number;
+                weightedAcks: number;
+                effectiveConnections: number;
+                evidencePts: number;
+                activityPts: number;
+                pillars: {
+                    projects: number;
+                    acknowledgements: number;
+                    connections: number;
+                    evidence: number;
+                    activity: number;
+                };
             };
         };
     }>;
@@ -76,8 +83,8 @@ export declare class EvidenceController {
             field: string | null;
             role: string | null;
             avatarUrl: string | null;
-            profileVisibility: import("@prisma/client").$Enums.Visibility;
             levelNumber: number;
+            profileVisibility: import("@prisma/client").$Enums.Visibility;
         };
         userSkill: ({
             skill: {
@@ -102,9 +109,9 @@ export declare class EvidenceController {
         createdAt: Date;
         userId: string;
         type: import("@prisma/client").$Enums.EvidenceType;
+        description: string | null;
         userSkillId: string | null;
         title: string;
-        description: string | null;
         fileUrl: string | null;
         organization: string | null;
         startDate: Date | null;
@@ -122,8 +129,8 @@ export declare class EvidenceController {
             field: string | null;
             role: string | null;
             avatarUrl: string | null;
-            profileVisibility: import("@prisma/client").$Enums.Visibility;
             levelNumber: number;
+            profileVisibility: import("@prisma/client").$Enums.Visibility;
         };
         userSkill: ({
             skill: {
@@ -148,9 +155,9 @@ export declare class EvidenceController {
         createdAt: Date;
         userId: string;
         type: import("@prisma/client").$Enums.EvidenceType;
+        description: string | null;
         userSkillId: string | null;
         title: string;
-        description: string | null;
         fileUrl: string | null;
         organization: string | null;
         startDate: Date | null;
@@ -168,8 +175,8 @@ export declare class EvidenceController {
             field: string | null;
             role: string | null;
             avatarUrl: string | null;
-            profileVisibility: import("@prisma/client").$Enums.Visibility;
             levelNumber: number;
+            profileVisibility: import("@prisma/client").$Enums.Visibility;
         };
         userSkill: ({
             skill: {
@@ -194,9 +201,9 @@ export declare class EvidenceController {
         createdAt: Date;
         userId: string;
         type: import("@prisma/client").$Enums.EvidenceType;
+        description: string | null;
         userSkillId: string | null;
         title: string;
-        description: string | null;
         fileUrl: string | null;
         organization: string | null;
         startDate: Date | null;

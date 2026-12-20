@@ -8,9 +8,11 @@ import { UpdateLocationDto } from './dto/update-location.dto.js';
 import { UpdateAvailabilityDto } from './dto/update-availability.dto.js';
 import { UpdateProfessionalInfoDto } from './dto/update-professional-info.dto.js';
 import { Prisma, Visibility } from '@prisma/client';
+import { LevelsService } from '../levels/levels.service.js';
 export declare class UsersService {
     private readonly prisma;
-    constructor(prisma: PrismaService);
+    private readonly levelsService;
+    constructor(prisma: PrismaService, levelsService: LevelsService);
     create(dto: CreateUserDto, image?: AvatarFile): Promise<{
         email: string | null;
         id: string;
@@ -195,8 +197,8 @@ export declare class UsersService {
         role: string | null;
         locationVisible: boolean;
         userType: import("@prisma/client").$Enums.UserType;
-        profileVisibility: import("@prisma/client").$Enums.Visibility;
         levelNumber: number;
+        profileVisibility: import("@prisma/client").$Enums.Visibility;
     }[]>;
     findPublicProfile(id: string, viewerId: string): Promise<{
         id: string;

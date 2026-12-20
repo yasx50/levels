@@ -10,6 +10,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, } from '@nestjs/common';
 import { ConnectionStatus, NotificationType, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { LevelsService } from '../levels/levels.service.js';
 const profileSelect = {
     id: true,
     name: true,
@@ -38,8 +39,10 @@ const responseConnectionSelect = {
 };
 let ConnectionsService = class ConnectionsService {
     prisma;
-    constructor(prisma) {
+    levelsService;
+    constructor(prisma, levelsService) {
         this.prisma = prisma;
+        this.levelsService = levelsService;
     }
     async assertCanCommunicate(firstUserId, secondUserId) {
         if (firstUserId === secondUserId) {
@@ -184,6 +187,10 @@ let ConnectionsService = class ConnectionsService {
             });
             return acceptedRequest;
         });
+        await Promise.all([
+            this.levelsService.recalculateUserLevel(connection.requesterId),
+            this.levelsService.recalculateUserLevel(connection.recipientId),
+        ]);
         return {
             success: true,
             message: 'Connection request accepted successfully',
@@ -339,7 +346,8 @@ let ConnectionsService = class ConnectionsService {
 };
 ConnectionsService = __decorate([
     Injectable(),
-    __metadata("design:paramtypes", [PrismaService])
+    __metadata("design:paramtypes", [PrismaService,
+        LevelsService])
 ], ConnectionsService);
 export { ConnectionsService };
 //# sourceMappingURL=connections.service.js.map

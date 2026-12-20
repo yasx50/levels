@@ -15,6 +15,7 @@ import { Prisma, Visibility } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ConnectionsService } from '../connections/connections.service.js';
+import { LevelsService } from '../levels/levels.service.js';
 import { GetMessagesDto } from './dto/get-messages.dto.js';
 import { SendMessageDto } from './dto/send-message.dto.js';
 import {
@@ -79,6 +80,7 @@ export class MessagesService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly connections: ConnectionsService,
     private readonly events: EventEmitter2,
+    private readonly levelsService: LevelsService,
   ) {}
 
   onModuleInit() {
@@ -259,6 +261,10 @@ export class MessagesService implements OnModuleInit, OnModuleDestroy {
     const serialized = this.serializeMessage(message);
     if (created) {
       this.events.emit('message.created', serialized);
+      await Promise.all([
+        this.levelsService.recalculateUserLevel(conversation.userAId),
+        this.levelsService.recalculateUserLevel(conversation.userBId),
+      ]);
     }
 
     return {

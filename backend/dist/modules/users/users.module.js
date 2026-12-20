@@ -8,11 +8,12 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { UsersController } from './users.controller.js';
 import { UsersService } from './users.service.js';
+import { LevelsModule } from '../levels/levels.module.js';
 let UsersModule = class UsersModule {
 };
 UsersModule = __decorate([
     Module({
-        imports: [AuthModule],
+        imports: [AuthModule, LevelsModule],
         controllers: [UsersController],
         providers: [UsersService]
     })

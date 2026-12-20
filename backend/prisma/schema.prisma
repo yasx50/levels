@@ -1,11 +1,11 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
   previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
   extensions = [pg_trgm]
 }
 
@@ -63,31 +63,48 @@ enum NotificationType {
   LEVEL_UP
 }
 
+enum LevelReviewStatus {
+  NOT_REQUIRED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum UserAccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+
 // ───────────── USER ─────────────
 
 model User {
-  id                String     @id @default(uuid())
-  name              String
-  email             String?    @unique
-  emailVerified     Boolean    @default(false)
-  image             String?
-  phone             String?    @unique
-  passwordHash      String?
-  userType          UserType   @default(STUDENT)
-  bio               String?
-  field             String?
-  role              String?
-  location          String?
-  locationVisible   Boolean    @default(false)
-  availability      String?
-  avatarUrl         String?
-  score             Decimal    @default(0) @db.Decimal(6, 2)
-  trustScore        Decimal    @default(1) @db.Decimal(4, 2)
-  profileVisibility Visibility @default(PUBLIC)
-  createdAt         DateTime   @default(now())
-  updatedAt         DateTime   @updatedAt
+  id                      String            @id @default(uuid())
+  name                    String
+  email                   String?           @unique
+  emailVerified           Boolean           @default(false)
+  image                   String?
+  phone                   String?           @unique
+  passwordHash            String?
+  userType                UserType          @default(STUDENT)
+  bio                     String?
+  field                   String?
+  role                    String?
+  location                String?
+  locationVisible         Boolean           @default(false)
+  availability            String?
+  avatarUrl               String?
+  score                   Decimal           @default(0) @db.Decimal(6, 2)
+  trustScore              Decimal           @default(1) @db.Decimal(4, 2)
+  accountStatus           UserAccountStatus @default(ACTIVE)
+  lastLevelUpAt           DateTime?
+  levelReviewStatus       LevelReviewStatus @default(NOT_REQUIRED)
+  manualTrustApprovedAt   DateTime?
+  manualTrustReviewedById String?
+  profileVisibility       Visibility        @default(PUBLIC)
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
 
-  levelNumber Int   @default(14)
+  levelNumber Int   @default(12)
   level       Level @relation(fields: [levelNumber], references: [levelNumber])
 
   // Better Auth relations
@@ -265,11 +282,13 @@ model Level {
 }
 
 model LevelHistory {
-  id          String   @id @default(uuid())
-  userId      String
-  levelNumber Int
-  scoreAtTime Decimal  @db.Decimal(6, 2)
-  achievedAt  DateTime @default(now())
+  id                  String   @id @default(uuid())
+  userId              String
+  previousLevelNumber Int?
+  reason              String?
+  levelNumber         Int
+  scoreAtTime         Decimal  @db.Decimal(6, 2)
+  achievedAt          DateTime @default(now())
 
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   level Level @relation(fields: [levelNumber], references: [levelNumber])
