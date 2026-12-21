@@ -21,6 +21,7 @@ import { UploadsModule } from './modules/uploads/uploads.module.js';
 import { ConversationsModule } from './modules/conversations/conversations.module.js';
 import { MessagesModule } from './modules/messages/messages.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
+import { FeedModule } from './modules/feed/feed.module.js';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { RealtimeModule } from './realtime/realtime.module.js';
     ConversationsModule,
     MessagesModule,
     RealtimeModule,
+    FeedModule,
   ],
   controllers: [AppController],
   providers: [AppService],
