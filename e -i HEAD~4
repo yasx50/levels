@@ -1,0 +1,42 @@
+[33mc7d0b01[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m violation of github solved
+[33m6d0f469[m git issue solved
+[33me2aeebf[m first steps towords production
+[33m8ad8095[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m feed logic is created and ui implemented
+[33m9702579[m formula changed for level increment
+[33mc5d3576[m back button error fixed globally
+[33m505b7d9[m chat feature is working perfectly now
+[33m8f70fec[m Implementing Secure Image Sharing in SEN
+[33m6d2d108[m messaging work in real time
+[33mc7554d9[m fixed session issue
+[33m6eb6435[m message logic implementation first step,creating files updating schema
+[33m60aa695[m error correction in evidence screen
+[33m97e3061[m evidence add screen and endorse screen implemented
+[33m73098bf[m login session error solved
+[33mc61a74a[m testing on phone
+[33m412ec1b[m edits screen upgrade
+[33md2e24ac[m role ,field ,location apis cretaed
+[33m4925253[m edit bio added
+[33mfb97dcd[m skill detail screen
+[33m169c49d[m other user profile not visible issue fixed
+[33m4efbc1b[m connection request apis integrated successfully
+[33m1328ff1[m skills screen api integration
+[33m3f4b50e[m profile/editing page working
+[33m9dfbae4[m user creation api integration
+[33mb72cbfb[m dashboard profile discovery (auto)
+[33m8df5cd9[m edit profile screen
+[33m12586d3[m half profile screen done
+[33m2fe2e47[m discovery screen implemented
+[33m51298c3[m connection screen frontend
+[33m07ac32e[m skills logic impelemneted in frontend
+[33m57b462a[m frontend working welcome page appears after successfully login
+[33m89354ca[m extra folder removed and welcome screen is created
+[33m0bd12b4[m design begins
+[33m9866776[m frontend folder sturcture created
+[33mfba2ba8[m connection request all logic is done
+[33mdb2adc3[m connection request sent
+[33m1f02cde[m cloudinary done
+[33m23f045f[m cloudinary setup
+[33md22a3f3[m temp auth page for google sign in
+[33ma63305f[m email authentication done
+[33m676bb15[m day 7 acknowledment
+[33ma8424c6[m first commit
