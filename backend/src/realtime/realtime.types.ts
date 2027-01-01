@@ -1,5 +1,7 @@
 import type { Socket } from 'socket.io';
 
+import type { CorsOrigin } from '../config/origins.js';
+
 export type RealtimeRateLimitName =
   'message' | 'typing' | 'join' | 'read' | 'presence';
 
@@ -9,7 +11,7 @@ export interface RealtimeRateLimit {
 }
 
 export interface RealtimeConfig {
-  corsOrigins: string[];
+  corsOrigins: string[] | CorsOrigin;
   pingIntervalMs: number;
   pingTimeoutMs: number;
   connectTimeoutMs: number;

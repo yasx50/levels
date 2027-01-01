@@ -7,5 +7,7 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.e2e-spec.ts'],
+    // Better Auth skips its origin checks when it detects a test run.
+    env: { NODE_ENV: 'development', TEST: '' },
   },
 });

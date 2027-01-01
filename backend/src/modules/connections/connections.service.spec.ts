@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { ConnectionStatus, NotificationType, Prisma } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { LevelsService } from '../levels/levels.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ConnectionsService } from './connections.service.js';
 
@@ -43,7 +44,10 @@ describe('ConnectionsService', () => {
         callback(transaction),
     ),
   } as unknown as PrismaService;
-  const service = new ConnectionsService(prisma);
+  const levels = {
+    recalculateUserLevel: vi.fn(),
+  } as unknown as LevelsService;
+  const service = new ConnectionsService(prisma, levels);
 
   const connection = {
     id: 'connection-id',

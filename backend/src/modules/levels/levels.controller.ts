@@ -8,9 +8,9 @@ import {
   ParseUUIDPipe,
   Post,
   Req,
-  UseGuards,
 } from '@nestjs/common';
-import { BetterAuthGuard, type AuthenticatedRequest } from '../auth/better-auth.guard.js';
+import type { AuthenticatedRequest } from '../auth/better-auth.guard.js';
+import { Public } from '../auth/public.decorator.js';
 import { LevelsService } from './levels.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
@@ -21,6 +21,7 @@ export class LevelsController {
     private readonly prisma: PrismaService,
   ) {}
 
+  @Public()
   @Get()
   getAllLevels() {
     return this.levelsService.getAllLevels();
@@ -32,31 +33,26 @@ export class LevelsController {
   }
 
   @Get('me/level')
-  @UseGuards(BetterAuthGuard)
   getMyLevel(@Req() request: AuthenticatedRequest) {
     return this.levelsService.getUserLevel(request.authUser.id);
   }
 
   @Get('me/level/progress')
-  @UseGuards(BetterAuthGuard)
   getMyProgress(@Req() request: AuthenticatedRequest) {
     return this.levelsService.getProgress(request.authUser.id);
   }
 
   @Get('me/level/history')
-  @UseGuards(BetterAuthGuard)
   getMyHistory(@Req() request: AuthenticatedRequest) {
     return this.levelsService.getHistory(request.authUser.id);
   }
 
   @Get('me/level/breakdown')
-  @UseGuards(BetterAuthGuard)
   getMyBreakdown(@Req() request: AuthenticatedRequest) {
     return this.levelsService.getBreakdown(request.authUser.id);
   }
 
   @Post('admin/users/:userId/level/review')
-  @UseGuards(BetterAuthGuard)
   review(@Param('userId', ParseUUIDPipe) userId: string, @Req() request: AuthenticatedRequest) {
     return this.assertAdmin(request.authUser.id).then(() =>
       this.levelsService.reviewForLevelOne(userId, request.authUser.id),
@@ -64,7 +60,6 @@ export class LevelsController {
   }
 
   @Post('admin/users/:userId/level/approve')
-  @UseGuards(BetterAuthGuard)
   approve(@Param('userId', ParseUUIDPipe) userId: string, @Req() request: AuthenticatedRequest) {
     return this.assertAdmin(request.authUser.id).then(() =>
       this.levelsService.approveLevelOne(userId, request.authUser.id),
@@ -72,7 +67,6 @@ export class LevelsController {
   }
 
   @Post('admin/users/:userId/level/revoke')
-  @UseGuards(BetterAuthGuard)
   revoke(@Param('userId', ParseUUIDPipe) userId: string, @Req() request: AuthenticatedRequest) {
     return this.assertAdmin(request.authUser.id).then(() =>
       this.levelsService.revokeLevelOne(userId, request.authUser.id),
@@ -80,7 +74,6 @@ export class LevelsController {
   }
 
   @Post('admin/users/:userId/level/demote')
-  @UseGuards(BetterAuthGuard)
   demote(
     @Param('userId', ParseUUIDPipe) userId: string,
     @Req() request: AuthenticatedRequest,
@@ -94,9 +87,9 @@ export class LevelsController {
   private async assertAdmin(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { role: true },
+      select: { isAdmin: true },
     });
-    if (user?.role?.trim().toUpperCase() !== 'ADMIN') {
+    if (!user?.isAdmin) {
       throw new ForbiddenException('Administrator access required');
     }
   }

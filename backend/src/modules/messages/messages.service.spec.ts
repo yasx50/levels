@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ConnectionsService } from '../connections/connections.service.js';
+import type { LevelsService } from '../levels/levels.service.js';
 import { MessagesService } from './messages.service.js';
 
 describe('MessagesService', () => {
@@ -61,7 +62,10 @@ describe('MessagesService', () => {
     assertCanCommunicate: vi.fn(),
   } as unknown as ConnectionsService;
   const events = { emit: vi.fn() } as unknown as EventEmitter2;
-  const service = new MessagesService(prisma, connections, events);
+  const levels = {
+    recalculateUserLevel: vi.fn(),
+  } as unknown as LevelsService;
+  const service = new MessagesService(prisma, connections, events, levels);
 
   const conversation = {
     id: 'conversation-id',

@@ -1,9 +1,9 @@
 import { Global, Module } from '@nestjs/common';
-import { PrismaService } from './prisma.service.js';
+import { PrismaService, prisma } from './prisma.service.js';
 
 @Global()
 @Module({
-  providers: [PrismaService],
+  providers: [{ provide: PrismaService, useFactory: () => prisma }],
   exports: [PrismaService],
 })
 export class PrismaModule {}

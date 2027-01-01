@@ -3,11 +3,11 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   Post,
   Req,
-  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -17,7 +17,6 @@ import {
 } from '@nestjs/swagger';
 import { UserSkillsService } from './user-skills.service.js';
 import { AssignSkillDto } from './dto/assign-skill.dto.js';
-import { BetterAuthGuard } from '../auth/better-auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/better-auth.guard.js';
 
 @Controller('user-skills')
@@ -27,7 +26,11 @@ export class UserSkillsController {
   ) {}
 
   @Post()
-  assignSkill(@Body() dto: AssignSkillDto) {
+  assignSkill(
+    @Body() dto: AssignSkillDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    this.assertOwner(dto.userId, request);
     return this.userSkillsService.assignSkill(dto);
   }
 
@@ -37,7 +40,6 @@ export class UserSkillsController {
   }
 
   @Get(':userId/:skillId')
-  @UseGuards(BetterAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Get a user-specific skill by owner ID and global skill ID',
@@ -64,7 +66,15 @@ export class UserSkillsController {
   removeSkill(
     @Param('userId') userId: string,
     @Param('skillId') skillId: string,
+    @Req() request: AuthenticatedRequest,
   ) {
+    this.assertOwner(userId, request);
     return this.userSkillsService.removeSkill(userId, skillId);
+  }
+
+  private assertOwner(userId: string, request: AuthenticatedRequest) {
+    if (userId !== request.authUser.id) {
+      throw new ForbiddenException('You can only change your own skills');
+    }
   }
 }

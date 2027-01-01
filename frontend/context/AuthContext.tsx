@@ -16,6 +16,7 @@ import {
   getAuthToken,
   setUnauthorizedHandler,
 } from '@/services/auth';
+import { uploadMyAvatar, type UserImageInput } from '@/services/users';
 
 type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'error';
 
@@ -26,6 +27,14 @@ type AuthUser = {
   image?: string | null;
 };
 
+export type SignUpInput = {
+  name: string;
+  email: string;
+  password: string;
+  phone?: string;
+  image?: UserImageInput;
+};
+
 type AuthContextValue = {
   status: AuthStatus;
   sessionError: string | null;
@@ -34,6 +43,9 @@ type AuthContextValue = {
     updates: Partial<Pick<AuthUser, 'name' | 'email' | 'image'>>,
   ) => void;
   signIn: (email: string, password: string) => Promise<void>;
+  /** Creates the account and signs in. The photo is optional, so a failed upload is only reported. */
+  signUp: (input: SignUpInput) => Promise<{ avatarFailed: boolean }>;
+  signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   retrySession: () => Promise<void>;
 };
@@ -44,6 +56,17 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error
     ? error.message
     : 'Unable to verify your session.';
+}
+
+function getSignUpError(error: { code?: string; message?: string }) {
+  if (error.code?.startsWith('USER_ALREADY_EXISTS')) {
+    return 'That email is already registered. Try signing in instead.';
+  }
+  // The server reports a phone number that is already in use this way.
+  if (error.code === 'FAILED_TO_CREATE_USER') {
+    return 'We could not create your profile. That phone number may already be registered.';
+  }
+  return error.message ?? 'We could not create your profile. Please try again.';
 }
 
 export function AuthProvider({ children }: PropsWithChildren) {
@@ -137,6 +160,44 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }, []);
 
+  const signUp = useCallback(async ({ image, ...account }: SignUpInput) => {
+    setSessionError(null);
+    const result = await authClient.signUp.email(account);
+    if (result.error) {
+      throw new Error(getSignUpError(result.error));
+    }
+
+    // Upload before changing status, which navigates away from the form.
+    let avatarFailed = false;
+    if (image) {
+      try {
+        await uploadMyAvatar(image);
+      } catch {
+        avatarFailed = true;
+      }
+    }
+
+    setUser(result.data.user);
+    setStatus('authenticated');
+    return { avatarFailed };
+  }, []);
+
+  const signInWithGoogle = useCallback(async () => {
+    setSessionError(null);
+    const result = await authClient.signIn.social({
+      provider: 'google',
+      // The Expo plugin turns "/" into a link back to the app.
+      callbackURL: Platform.OS === 'web' ? window.location.origin : '/',
+    });
+    if (result.error) {
+      throw new Error(result.error.message ?? 'Google sign-in failed.');
+    }
+    // On web the browser is already leaving for Google.
+    if (Platform.OS !== 'web') {
+      await restoreSession();
+    }
+  }, [restoreSession]);
+
   const signOut = useCallback(async () => {
     try {
       await authClient.signOut();
@@ -160,6 +221,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       user,
       updateAuthenticatedUser,
       signIn,
+      signUp,
+      signInWithGoogle,
       signOut,
       retrySession: restoreSession,
     }),
@@ -169,6 +232,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       user,
       updateAuthenticatedUser,
       signIn,
+      signUp,
+      signInWithGoogle,
       signOut,
       restoreSession,
     ],

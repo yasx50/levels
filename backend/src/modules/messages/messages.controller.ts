@@ -7,7 +7,6 @@ import {
   Post,
   Query,
   Req,
-  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -17,7 +16,6 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { BetterAuthGuard } from '../auth/better-auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/better-auth.guard.js';
 import { MessagesService } from './messages.service.js';
 import { SendMessageDto } from './dto/send-message.dto.js';
@@ -26,7 +24,6 @@ import { GetMessagesDto } from './dto/get-messages.dto.js';
 @ApiTags('Messages')
 @ApiBearerAuth()
 @Controller('conversations/:conversationId/messages')
-@UseGuards(BetterAuthGuard)
 export class MessagesController {
   constructor(private readonly messagesService: MessagesService) {}
 
