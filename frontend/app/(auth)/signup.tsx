@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -19,9 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AuthHeader } from '@/components/auth/AuthHeader';
 import { WelcomeSection } from '@/components/auth/WelcomeSection';
 import { AuthColors, Spacing } from '@/constants/theme';
-import { useAuth } from '@/context/AuthContext';
-import { ApiError } from '@/services/api';
-import { createUser } from '@/services/users';
+import { getErrorMessage, useAuth } from '@/context/AuthContext';
 
 const MAX_AVATAR_SIZE = 2 * 1024 * 1024;
 const ALLOWED_AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -33,23 +32,8 @@ type SelectedImage = {
   file?: Blob;
 };
 
-function getCreateError(error: unknown) {
-  if (error instanceof ApiError) {
-    if (error.status === 409) {
-      return 'That email or phone number is already registered. Try signing in instead.';
-    }
-    return error.message;
-  }
-
-  if (error instanceof TypeError) {
-    return 'Unable to connect to the server. Check your connection and try again.';
-  }
-
-  return 'We could not create your profile. Please try again.';
-}
-
 export default function Signup() {
-  const { signIn } = useAuth();
+  const { signUp } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -59,7 +43,6 @@ export default function Signup() {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [isPickingImage, setIsPickingImage] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [profileCreated, setProfileCreated] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const submitLock = useRef(false);
 
@@ -104,7 +87,7 @@ export default function Signup() {
   };
 
   const handleCreateProfile = async () => {
-    if (submitLock.current || profileCreated) {
+    if (submitLock.current) {
       return;
     }
 
@@ -133,25 +116,25 @@ export default function Signup() {
     submitLock.current = true;
     setIsSubmitting(true);
     try {
-      await createUser({
+      const { avatarFailed } = await signUp({
         name: trimmedName,
         email: trimmedEmail,
         password,
         ...(trimmedPhone ? { phone: trimmedPhone } : {}),
         ...(image ? { image } : {}),
       });
-      setProfileCreated(true);
-
-      try {
-        await signIn(trimmedEmail, password);
-        router.replace('/(tabs)/home');
-      } catch {
-        setFormError(
-          'Your profile was created, but we could not sign you in. Please sign in with your new credentials.',
+      if (avatarFailed) {
+        Alert.alert(
+          'Photo not uploaded',
+          'Your account is ready. You can add a photo from your profile.',
         );
       }
     } catch (error) {
-      setFormError(getCreateError(error));
+      setFormError(
+        error instanceof TypeError
+          ? 'Unable to connect to the server. Check your connection and try again.'
+          : getErrorMessage(error),
+      );
     } finally {
       submitLock.current = false;
       setIsSubmitting(false);
@@ -337,33 +320,21 @@ export default function Signup() {
                 </View>
               )}
 
-              {profileCreated && (
-                <Pressable
-                  accessibilityRole="button"
-                  style={styles.signInLink}
-                  onPress={() => router.replace('/(auth)/login')}
-                >
-                  <Text style={styles.signInLinkText}>Go to sign in</Text>
-                </Pressable>
-              )}
-
-              {!profileCreated && (
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={isSubmitting || isPickingImage}
-                  style={({ pressed }) => [
-                    styles.submitButton,
-                    (pressed || isSubmitting || isPickingImage) && styles.pressed,
-                  ]}
-                  onPress={() => void handleCreateProfile()}
-                >
-                  {isSubmitting ? (
-                    <ActivityIndicator color={AuthColors.card} size="small" />
-                  ) : (
-                    <Text style={styles.submitText}>Create profile</Text>
-                  )}
-                </Pressable>
-              )}
+              <Pressable
+                accessibilityRole="button"
+                disabled={isSubmitting || isPickingImage}
+                style={({ pressed }) => [
+                  styles.submitButton,
+                  (pressed || isSubmitting || isPickingImage) && styles.pressed,
+                ]}
+                onPress={() => void handleCreateProfile()}
+              >
+                {isSubmitting ? (
+                  <ActivityIndicator color={AuthColors.card} size="small" />
+                ) : (
+                  <Text style={styles.submitText}>Create profile</Text>
+                )}
+              </Pressable>
 
               <View style={styles.footer}>
                 <Text style={styles.footerText}>Already have an account?</Text>
@@ -521,17 +492,6 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.8,
-  },
-  signInLink: {
-    alignSelf: 'center',
-    justifyContent: 'center',
-    marginTop: 14,
-    minHeight: 40,
-  },
-  signInLinkText: {
-    color: AuthColors.primary,
-    fontSize: 12,
-    fontWeight: '700',
   },
   footer: {
     alignItems: 'center',

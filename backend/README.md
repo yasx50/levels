@@ -31,6 +31,17 @@
 $ npm install
 ```
 
+## Authentication
+
+[Better Auth](https://www.better-auth.com) handles sign-up, sign-in and sessions
+under `/api/auth`. Copy `.env.example` to `.env`; the server does not start
+without `BETTER_AUTH_URL` and `BETTER_AUTH_SECRET`.
+
+- Every route requires a session unless it is marked `@Public()`.
+- Admin rights come from `User.isAdmin`, which can only be set in the database.
+- In production, list your web origins in `ALLOWED_ORIGINS`.
+- `npm run test:e2e` covers the auth flows. It needs a local database.
+
 ## Evidence and acknowledgements
 
 Evidence uploads use the existing Cloudinary configuration in `.env.example`

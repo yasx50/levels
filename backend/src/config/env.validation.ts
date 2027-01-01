@@ -11,9 +11,20 @@ export const envValidationSchema = Joi.object({
     .min(60)
     .max(86400)
     .default(3600),
-  REALTIME_CORS_ORIGINS: Joi.string().default(
-    'http://localhost:8081,http://192.168.0.101:8081',
-  ),
+  BETTER_AUTH_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .required(),
+  BETTER_AUTH_SECRET: Joi.string().required(),
+  GOOGLE_CLIENT_ID: Joi.string().allow(''),
+  GOOGLE_CLIENT_SECRET: Joi.string().when('GOOGLE_CLIENT_ID', {
+    is: Joi.string().min(1).required(),
+    then: Joi.required(),
+    otherwise: Joi.string().allow(''),
+  }),
+  APP_SCHEME: Joi.string().default('frontend'),
+  ALLOWED_ORIGINS: Joi.string().allow(''),
+  // Older name for ALLOWED_ORIGINS, used only when that is not set.
+  REALTIME_CORS_ORIGINS: Joi.string().allow(''),
   REALTIME_PING_INTERVAL_MS: Joi.number().integer().min(1000).default(25000),
   REALTIME_PING_TIMEOUT_MS: Joi.number().integer().min(1000).default(20000),
   REALTIME_CONNECT_TIMEOUT_MS: Joi.number().integer().min(1000).default(10000),
@@ -38,6 +49,4 @@ export const envValidationSchema = Joi.object({
   REALTIME_READ_WINDOW_MS: Joi.number().integer().min(1000).default(60000),
   REALTIME_PRESENCE_LIMIT: Joi.number().integer().min(1).default(30),
   REALTIME_PRESENCE_WINDOW_MS: Joi.number().integer().min(1000).default(60000),
-  // JWT_SECRET: Joi.string().min(16).required(),
-  JWT_EXPIRES_IN: Joi.string().default('7d'),
 });

@@ -96,6 +96,7 @@ model User {
   score                   Decimal           @default(0) @db.Decimal(6, 2)
   trustScore              Decimal           @default(1) @db.Decimal(4, 2)
   accountStatus           UserAccountStatus @default(ACTIVE)
+  isAdmin                 Boolean           @default(false)
   lastLevelUpAt           DateTime?
   levelReviewStatus       LevelReviewStatus @default(NOT_REQUIRED)
   manualTrustApprovedAt   DateTime?

@@ -7,13 +7,11 @@ import {
   ParseUUIDPipe,
   Post,
   Req,
-  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
 
 import { AcknowledgementsService } from './acknowledgements.service.js';
 import { CreateAcknowledgementDto } from './dto/create-acknowledgement.dto.js';
-import { BetterAuthGuard } from '../auth/better-auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/better-auth.guard.js';
 
 @Controller('acknowledgements')
@@ -23,7 +21,6 @@ export class AcknowledgementsController {
   ) {}
 
   @Post()
-  @UseGuards(BetterAuthGuard)
   @ApiBearerAuth()
   create(
     @Body() dto: CreateAcknowledgementDto,
@@ -33,7 +30,6 @@ export class AcknowledgementsController {
   }
 
   @Get('evidence/:evidenceId')
-  @UseGuards(BetterAuthGuard)
   @ApiBearerAuth()
   findByEvidence(
     @Param('evidenceId', ParseUUIDPipe) evidenceId: string,

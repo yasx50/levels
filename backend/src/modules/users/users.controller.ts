@@ -4,22 +4,16 @@ import {
   Get,
   Param,
   Patch,
-  Post,
-  Put,
   ParseUUIDPipe,
   Req,
   UploadedFile,
-  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { UsersService } from './users.service.js';
-import { CreateUserDto } from './dto/create-user.dto.js';
-import { UpdateUserDto } from './dto/update-user.dto.js';
 import type { AvatarFile } from '../../utils/cloudinary/cloudinary.utility.js';
 import { MAX_AVATAR_SIZE } from '../../utils/cloudinary/cloudinary.utility.js';
-import { BetterAuthGuard } from '../auth/better-auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/better-auth.guard.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { UpdateBioDto } from './dto/update-bio.dto.js';
@@ -33,7 +27,6 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get('me/profile')
-  @UseGuards(BetterAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get my complete profile' })
   @ApiResponse({ status: 200, description: 'Complete authenticated user profile' })
@@ -43,7 +36,6 @@ export class UsersController {
   }
 
   @Patch('me/profile')
-  @UseGuards(BetterAuthGuard)
   @UseInterceptors(
     FileInterceptor('image', { limits: { fileSize: MAX_AVATAR_SIZE } }),
   )
@@ -62,7 +54,6 @@ export class UsersController {
   }
 
   @Patch('me/profile/bio')
-  @UseGuards(BetterAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update my profile bio' })
   @ApiBody({ type: UpdateBioDto })
@@ -74,7 +65,6 @@ export class UsersController {
   }
 
   @Patch('me/profile/visibility')
-  @UseGuards(BetterAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update my profile visibility' })
   @ApiBody({ type: UpdateProfileVisibilityDto })
@@ -89,7 +79,6 @@ export class UsersController {
   }
 
   @Patch('me/profile/location')
-  @UseGuards(BetterAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update my location and location visibility' })
   @ApiBody({ type: UpdateLocationDto })
@@ -101,7 +90,6 @@ export class UsersController {
   }
 
   @Patch('me/profile/availability')
-  @UseGuards(BetterAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update my availability' })
   @ApiBody({ type: UpdateAvailabilityDto })
@@ -116,7 +104,6 @@ export class UsersController {
   }
 
   @Patch('me/profile/professional')
-  @UseGuards(BetterAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update my professional field and role' })
   @ApiBody({ type: UpdateProfessionalInfoDto })
@@ -130,25 +117,12 @@ export class UsersController {
     );
   }
 
-  @Post()
-  @UseInterceptors(
-    FileInterceptor('image', { limits: { fileSize: MAX_AVATAR_SIZE } }),
-  )
-  create(
-    @Body() createUserDto: CreateUserDto,
-    @UploadedFile() image?: AvatarFile,
-  ) {
-    return this.usersService.create(createUserDto, image);
-  }
-
   @Get()
-  @UseGuards(BetterAuthGuard)
   findAll(@Req() request: AuthenticatedRequest) {
     return this.usersService.findAll(request.authUser.id);
   }
 
   @Get(':id')
-  @UseGuards(BetterAuthGuard)
   findPublicProfile(
     @Param('id', ParseUUIDPipe) id: string,
     @Req() request: AuthenticatedRequest,
@@ -157,7 +131,6 @@ export class UsersController {
   }
 
   @Get(':id/profile')
-  @UseGuards(BetterAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get another user public profile' })
   @ApiParam({ name: 'id', description: 'User UUID' })
@@ -169,17 +142,5 @@ export class UsersController {
     @Req() request: AuthenticatedRequest,
   ) {
     return this.usersService.findPublicProfile(id, request.authUser.id);
-  }
-
-  @Put(':id')
-  @UseInterceptors(
-    FileInterceptor('image', { limits: { fileSize: MAX_AVATAR_SIZE } }),
-  )
-  update(
-    @Param('id') id: string,
-    @Body() updateUserDto: UpdateUserDto,
-    @UploadedFile() image?: AvatarFile,
-  ) {
-    return this.usersService.update(id, updateUserDto, image);
   }
 }

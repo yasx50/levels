@@ -10,3 +10,6 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     await this.$disconnect();
   }
 }
+
+/** Shared with Better Auth, so the app opens one connection pool, not two. */
+export const prisma = new PrismaService();

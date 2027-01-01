@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { SkillsService } from './skills.service.js';
 import { CreateSkillDto } from './dto/create-skill.dto.js';
+import { Public } from '../auth/public.decorator.js';
 
 @Controller('skills')
 export class SkillsController {
@@ -16,6 +17,7 @@ export class SkillsController {
     return this.skillsService.create(dto);
   }
 
+  @Public()
   @Get()
   findAll() {
     return this.skillsService.findAll();

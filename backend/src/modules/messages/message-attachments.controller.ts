@@ -16,7 +16,6 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { FilesInterceptor } from '@nestjs/platform-express';
-import { BetterAuthGuard } from '../auth/better-auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/better-auth.guard.js';
 import {
   MAX_CHAT_IMAGES,
@@ -29,7 +28,7 @@ import { MessagesService } from './messages.service.js';
 @ApiTags('Messages')
 @ApiBearerAuth()
 @Controller('conversations/:conversationId/attachments')
-@UseGuards(BetterAuthGuard, ChatImageUploadRateLimitGuard)
+@UseGuards(ChatImageUploadRateLimitGuard)
 export class MessageAttachmentsController {
   constructor(private readonly messagesService: MessagesService) {}
 

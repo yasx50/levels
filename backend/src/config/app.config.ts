@@ -1,15 +1,11 @@
 import { registerAs } from '@nestjs/config';
 
-const parseOrigins = (value: string | undefined) =>
-  (value ?? 'http://localhost:8081,http://192.168.0.101:8081')
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
+import { corsOrigin } from './origins.js';
 
 export default registerAs('app', () => ({
   port: parseInt(process.env.PORT ?? '3000', 10),
   realtime: {
-    corsOrigins: parseOrigins(process.env.REALTIME_CORS_ORIGINS),
+    corsOrigins: corsOrigin,
     pingIntervalMs: parseInt(
       process.env.REALTIME_PING_INTERVAL_MS ?? '25000',
       10,
@@ -69,14 +65,6 @@ export default registerAs('app', () => ({
         ),
       },
     },
-  },
-  jwt: {
-    secret: process.env.JWT_SECRET,
-    expiresIn: process.env.JWT_EXPIRES_IN ?? '7d',
-  },
-  cors: {
-    origin: ['http://localhost:3000', 'http://localhost:5500'],
-    credentials: true,
   },
   upload: { maxFileSizeMB: 10 },
 }));

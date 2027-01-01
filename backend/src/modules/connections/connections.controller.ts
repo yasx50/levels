@@ -5,15 +5,12 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
-  UseGuards,
   Req,
 } from '@nestjs/common';
-import { BetterAuthGuard } from '../auth/better-auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/better-auth.guard.js';
 import { ConnectionsService } from './connections.service.js';
 
 @Controller('connections')
-@UseGuards(BetterAuthGuard)
 export class ConnectionsController {
   constructor(private readonly connectionsService: ConnectionsService) {}
 

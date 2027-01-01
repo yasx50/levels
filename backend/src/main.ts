@@ -1,32 +1,15 @@
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import helmet from 'helmet';
 
 import { AppModule } from './app.module.js';
-import { RealtimeIoAdapter } from './realtime/realtime-io.adapter.js';
+import { configureApp } from './configure-app.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
 
-  app.useWebSocketAdapter(new RealtimeIoAdapter(app, config));
-  app.use(helmet());
-  app.enableCors({
-    origin: ['http://localhost:8081', "http://192.168.0.100:8081"], // Expo web frontend
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-    credentials: true, // only needed if you use cookies
-  });
-  app.setGlobalPrefix('api');
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    }),
-  );
+  configureApp(app);
 
     const swagger = new DocumentBuilder()
   .setTitle('Skill Evolution Network API')

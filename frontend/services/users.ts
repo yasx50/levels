@@ -7,14 +7,6 @@ export type UserImageInput = {
   file?: Blob;
 };
 
-export type CreateUserInput = {
-  name: string;
-  email: string;
-  password: string;
-  phone?: string;
-  image?: UserImageInput;
-};
-
 export type UserRecord = {
   id: string;
   name: string;
@@ -99,15 +91,6 @@ export type PublicUserProfile = {
     status: 'none' | 'sent' | 'received' | 'accepted' | 'blocked';
     id: string | null;
   };
-};
-
-export type CreatedUser = UserRecord;
-
-export type UpdateUserInput = {
-  name?: string;
-  email?: string;
-  phone?: string;
-  image?: UserImageInput;
 };
 
 export type UserSkillRecord = {
@@ -216,36 +199,10 @@ async function toImageBlob(image: UserImageInput) {
   return imageResponse.blob();
 }
 
-function createUserFormData(
-  userData: Record<string, string | undefined>,
-  image: UserImageInput,
-) {
-  return toImageBlob(image).then((imageBlob) => {
-    const formData = new FormData();
-    Object.entries(userData).forEach(([key, value]) => {
-      if (value !== undefined) {
-        formData.append(key, value);
-      }
-    });
-    formData.append('image', imageBlob, image.name);
-    return formData;
-  });
-}
-
-export async function createUser(input: CreateUserInput): Promise<CreatedUser> {
-  const { image, ...userData } = input;
-
-  if (!image) {
-    return requestApi<CreatedUser>('/api/users', {
-      method: 'POST',
-      body: userData,
-    });
-  }
-
-  return requestApi<CreatedUser>('/api/users', {
-    method: 'POST',
-    body: await createUserFormData(userData, image),
-  });
+export async function uploadMyAvatar(image: UserImageInput) {
+  const body = new FormData();
+  body.append('image', await toImageBlob(image), image.name);
+  await requestApi('/api/users/me/profile', { method: 'PATCH', body });
 }
 
 export function getUsers(): Promise<UserRecord[]> {
@@ -307,26 +264,4 @@ export function getGivenAcknowledgements(
   return requestApi<UserAcknowledgementRecord[]>(
     `/api/acknowledgements/given/${encodeURIComponent(userId)}`,
   );
-}
-
-export async function updateUser(
-  userId: string,
-  input: UpdateUserInput,
-): Promise<UserRecord> {
-  const { image, ...userData } = input;
-  const body = image
-    ? await createUserFormData(
-        {
-        name: userData.name,
-        email: userData.email,
-          phone: userData.phone,
-        },
-        image,
-      )
-    : userData;
-
-  return requestApi<UserRecord>(`/api/users/${encodeURIComponent(userId)}`, {
-    method: 'PUT',
-    body,
-  });
 }

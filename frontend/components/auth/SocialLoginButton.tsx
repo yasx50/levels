@@ -1,23 +1,47 @@
-import { Alert, Pressable, StyleSheet, Text } from 'react-native';
-import { SymbolView } from 'expo-symbols';
+import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { AuthColors } from '@/constants/theme';
+import { getErrorMessage, useAuth } from '@/context/AuthContext';
 
-export function SocialLoginButton() {
+// Turn on once the backend has its Google credentials.
+const isGoogleEnabled = process.env.EXPO_PUBLIC_GOOGLE_SIGN_IN === 'true';
+
+export function SocialLoginButton({
+  onError,
+}: {
+  onError: (message: string | null) => void;
+}) {
+  const { signInWithGoogle } = useAuth();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  if (!isGoogleEnabled) return null;
+
+  const handlePress = async () => {
+    onError(null);
+    setIsSubmitting(true);
+    try {
+      await signInWithGoogle();
+    } catch (error) {
+      onError(getErrorMessage(error));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <Pressable
       accessibilityRole="button"
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-      onPress={() =>
-        Alert.alert('Work sign-in unavailable', 'Work account sign-in is not connected yet.')
-      }
+      disabled={isSubmitting}
+      style={({ pressed }) => [
+        styles.button,
+        (pressed || isSubmitting) && styles.pressed,
+      ]}
+      onPress={() => void handlePress()}
     >
-      <SymbolView
-        name={{ ios: 'briefcase', android: 'work', web: 'work' }}
-        size={14}
-        tintColor={AuthColors.text}
-      />
-      <Text style={styles.label}>Continue with work account</Text>
+      <Ionicons color={AuthColors.text} name="logo-google" size={14} />
+      <Text style={styles.label}>Continue with Google</Text>
     </Pressable>
   );
 }
@@ -33,6 +57,7 @@ const styles = StyleSheet.create({
     gap: 7,
     height: 34,
     justifyContent: 'center',
+    marginTop: 10,
   },
   label: {
     color: AuthColors.text,

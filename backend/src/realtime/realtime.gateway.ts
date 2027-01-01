@@ -332,6 +332,7 @@ export class RealtimeGateway
         : Number.NaN;
       if (
         !session?.user.id ||
+        session.user.accountStatus === 'SUSPENDED' ||
         !Number.isFinite(sessionExpiresAt) ||
         sessionExpiresAt <= Date.now()
       ) {
@@ -369,6 +370,7 @@ export class RealtimeGateway
       if (
         !session?.user.id ||
         session.user.id !== identity.userId ||
+        session.user.accountStatus === 'SUSPENDED' ||
         !Number.isFinite(expiresAt) ||
         expiresAt <= Date.now()
       ) {

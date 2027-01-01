@@ -1,6 +1,5 @@
-import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
-import { BetterAuthGuard } from '../auth/better-auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/better-auth.guard.js';
 import { FeedService } from './feed.service.js';
 
@@ -9,7 +8,6 @@ export class FeedController {
   constructor(private readonly feedService: FeedService) {}
 
   @Get()
-  @UseGuards(BetterAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get the authenticated user network activity feed' })
   getFeed(

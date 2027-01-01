@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 
+import { SocialLoginButton } from '@/components/auth/SocialLoginButton';
 import { AuthColors } from '@/constants/theme';
 import { getErrorMessage, useAuth } from '@/context/AuthContext';
 
@@ -134,6 +135,8 @@ export function LoginForm() {
           </>
         )}
       </Pressable>
+
+      <SocialLoginButton onError={setFormError} />
 
       <View style={styles.signupPrompt}>
         <Text style={styles.helper}>New to SEN?</Text>
